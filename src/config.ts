@@ -1,0 +1,64 @@
+/**
+ * RS-D0 서버 설정.
+ *
+ * 모든 값은 환경 변수로 주입받으며 비밀정보를 포함하지 않는다.
+ * 기본값은 로컬/Docker 모두 동작하도록 보수적으로 잡는다.
+ */
+
+export const SERVER_NAME = "record-seal-dots";
+export const SERVER_VERSION = "0.1.0";
+
+export interface RateLimitConfig {
+  max: number;
+  timeWindowMs: number;
+}
+
+export interface AppConfig {
+  host: string;
+  port: number;
+  dbPath: string;
+  trustProxy: boolean;
+  maxSessions: number;
+  sessionIdleMs: number;
+  sessionSweepMs: number;
+  bodyLimitBytes: number;
+  rateLimit: RateLimitConfig;
+}
+
+function parsePort(raw: string): number {
+  const port = Number(raw);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error(`PORT must be an integer between 1 and 65535, got: ${raw}`);
+  }
+  return port;
+}
+
+function parsePositiveInt(raw: string | undefined, fallback: number): number {
+  if (raw === undefined || raw.trim() === "") {
+    return fallback;
+  }
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new Error(`Environment value must be a positive integer, got: ${raw}`);
+  }
+  return value;
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
+  return {
+    host: env.HOST ?? "0.0.0.0",
+    port: parsePort(env.PORT ?? "8787"),
+    dbPath: env.DB_PATH ?? "./data/record-seal-dots.db",
+    // 터널/리버스 프록시 뒤에서 실제 클라이언트 IP(X-Forwarded-For)를 사용할지 여부.
+    // 앱 포트가 루프백에게만 바인딩된 compose 구성에서만 true로 설정한다.
+    trustProxy: env.TRUST_PROXY === "true",
+    maxSessions: parsePositiveInt(env.MAX_SESSIONS, 200),
+    sessionIdleMs: parsePositiveInt(env.SESSION_IDLE_MS, 30 * 60 * 1000),
+    sessionSweepMs: parsePositiveInt(env.SESSION_SWEEP_MS, 5 * 60 * 1000),
+    bodyLimitBytes: parsePositiveInt(env.BODY_LIMIT_BYTES, 64 * 1024),
+    rateLimit: {
+      max: parsePositiveInt(env.RATE_LIMIT_MAX, 300),
+      timeWindowMs: parsePositiveInt(env.RATE_LIMIT_WINDOW_MS, 60 * 1000),
+    },
+  };
+}
