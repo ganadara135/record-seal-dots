@@ -102,3 +102,106 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
 
 - RS-D0 판정 후 RS-D1 (PLAN.md §9): PostgreSQL 전환, OAuth, Intent/위임 스키마, API 계약.
 - 봉봉이 읽기만 지원하거나 막히면 B 경로(Agent Web Portal) 우선 검토 — PLAN.md §2.2.
+
+---
+
+## 2026-12-24 (보충) — DNS 관리 주체 확인(Gabia) 및 quick tunnel 옵션 추가
+
+- 사용자 확인: `sas-security.site` 도메인은 Gabia를 통해 관리 중.
+- 조사 결과: Cloudflare Tunnel public hostname 라우팅은 **Cloudflare 호스팅 zone 내
+  proxied CNAME**을 요구한다. 터널 CNAME 대상(`<UUID>.cfargotunnel.com`)은
+  Cloudflare 내부 전용 주소(사설 ULA)이므로 **Gabia DNS에 CNAME만 추가로는
+  도달 불가**(시간 초과/1033/530). 기존 터널 문서의 "zone이 Cloudflare에 있다"
+  전제를 수정함.
+- 조치:
+  - `compose.yaml`에 `quicktunnel` 서비스(profile `quick`) 추가 — DNS 변경 없이
+    `trycloudflare.com` 무작위 URL로 D0 즉시 연결 시험 가능. **미기동 상태**
+    (기동 자체가 외부 공개 = 사용자 확인 필요).
+  - `docs/D0-CLOUDFLARE-TUNNEL.md` 재작성: Gabia-case 분석, 경로 3종 비교
+    (옵션 0 quick / 옵션 A_full zone 전체 이전 / 옵션 C `mcp` 서브도메인 위임),
+    이전 시 기존 `demo` 레코드 보호 주의사항 포함.
+  - `docs/TEST-REPORT-D0.md` 신규 작성(시험 기록 템플릿).
+- 추가 확인(2026-12-24, Cloudflare 공식 문서 + API 실측): 옵션 C(서브도메인만
+  NS 위임)는 **Enterprise 전용**이다. 비(非)Enterprise 플랜에서 서브도메인을 별도
+  zone으로 추가하면 오류 1116("root domain만 제공")이 발생한다. 문서에서 옵션 C를
+  사용 불가로 정정하고, 실행 경로 = 옵션 0(quick) / 옵션 A_full(zone 전체 이전)만
+  남겼다.
+- 미커밋 변경: `compose.yaml`, `docs/D0-CLOUDFLARE-TUNNEL.md`, `docs/TEST-REPORT-D0.md`(신규), `PROGRESS.md`.
+- 상태: quick tunnel 미기동. 안정 도메인(`mcp.sas-security.site`) 사용 여부는
+  사용자 DNS 이전 결정 대기.
+
+---
+
+## 2026-12-25 — DNS 이전(사용자 수행) 완료 + 검증
+
+- 사용자가 `sas-security.site` 전체 DNS 레코드를 Cloudflare로 이전 완료
+  (옵션 A_full, 사용자 직접 수행).
+- 로컬 읽기 전용 검증 결과:
+  - NS 레코드: `karsyn.ns.cloudflare.com` / `ned.ns.cloudflare.com` — 이전 반영 확인
+  - `demo.sas-security.site` → `13.237.186.125` (기존 AWS IP, DNS only 유지 — 동작 변화 없음),
+    HTTPS `200 OK` 확인
+  - `mcp.sas-security.site` → NXDOMAIN (터널 public hostname 생성 전의 예상 상태)
+  - `rs-dots-mcp` 컨테이너 healthy (`127.0.0.1:8787`)
+- 다음 단계 안내: Zero Trust 터널(`rs-d0`) 생성 → `.env` 토큰 저장 →
+  `--profile tunnel` 기동 → Public hostname `mcp` → `http://mcp:8787` →
+  외부 healthz 확인 → ChatGPT 플러그인 등록(docs/D0-CHATGPT-PLUGIN-SETUP.md).
+- 주의: 터널 기동 = 외부 공개이므로 사용자가 직접 실행하거나 별도 확인 후 진행.
+  터널 토큰은 `.env`에만 저장(비밀). 안정 도메인 경로가 열렸으므로 quick tunnel은
+  선택 사항(폴백)이 됨.
+
+### 2026-12-25 (속기) — 공개 URL 경로 검증 (사용자 터널 기동 완료)
+
+- 사용자가 1~4단계 완료: 터널 `rs-d0` 생성, `.env` 토큰 저장, cloudflared 기동,
+  public hostname `mcp.sas-security.site` → `http://mcp:8787` 매핑.
+- 이 PC에서 공개 URL 경유 검증 결과:
+  - `GET https://mcp.sas-security.site/healthz` → 200 `{"status":"ok",...}`
+  - MCP smoke 테스트 (`MCP_BASE_URL=https://mcp.sas-security.site/mcp`) → **27/27 pass**
+  - 서버 로그: 실제 클라이언트 IP(사용자 공인 IP)가 X-Forwarded-For로 기록됨 —
+    TRUST_PROXY=true 정상 동작 확인. 세션·record_id·거부 케이스 로그 정상.
+- 판정: **DNS → Cloudflare edge → tunnel → 로컬 서버 전체 경로 검증 완료.**
+  RS-D0의 "격리된 외부 HTTPS 시험 경로 연결"(PLAN.md §2.3 항목 3) 충족.
+- 다음: ChatGPT 플러그인 등록(docs/D0-CHATGPT-PLUGIN-SETUP.md) → 일반 ChatGPT
+  T-1~T-3 → 봉봉 시험 → TEST-REPORT-D0.md 기록 → 시험 후 터널 중단.
+
+### 2026-12-25 (속기 2) — 일반 ChatGPT T-1~T-3 검증 (RS-T01-GPT / RS-T02-GPT PASS)
+
+- 사용자가 커스텀 MCP 플러그인 등록 후 일반 ChatGPT에서 T-1~T-3 수행.
+  서버 로그(mcp_call_log + stdout) 대조 결과:
+  - 등록 검증(16:13:49 UTC): OpenAI egress IP(9.129.43.x) initialize + tools/list — 도구 발견 성공
+  - T-1 `rs_ping`(16:18:37): session `4f9f8f7a`, ok
+  - T-2 `rs_create_test_record`(16:18:54): session `582ae5dd`, label "T-2",
+    record_id `ed878c2e-98e3-4e28-98f4-a1920222d460` 서버 발급
+  - T-3 `rs_get_test_record`(16:19:19): session `d202842d`, T-2와 **동일 record_id**
+    found=true — write→read 왕복 일치
+  - 호출원은 모두 OpenAI egress IP 풀(9.129.43.18~29) — X-Forwarded-For 기록 정상,
+    사용자 home IP와 구분됨
+- 판정: **RS-T01-GPT PASS, RS-T02-GPT PASS** (경로 C = 일반 ChatGPT)
+- 관측 사항:
+  1. ChatGPT 커넥터가 initialize 전에 `server/discover` 프로브를 보냄 → 우리 서버는
+     400(세션 없음) 반환 → ChatGPT가 initialize로 폴백하고 정상 진행. D0 무영향,
+     D1에서 MCP 프로토콜 호환성 검토 항목으로 기록.
+  2. ChatGPT는 대화 턴마다 세션을 생성/종료함 — stateful 세션 구현과 호환 확인.
+  3. 12:33~12:36 UTC 구간은 로컬 직접 호출(사용 안내의 Inspector CLI 예제, label
+     "내-테스트")으로 확인됨 — Docker 게이트웨이 IP(172.20.0.1)로 기록(직접 접속이라
+     XFF 없음). 정상.
+- 다음: 봉봉(dots) 시험 → TEST-REPORT-D0.md 보강 → 최종 판정 → 터널 중단/플러그인 정리.
+
+### 2026-12-25 (속기 3) — 봉봉(dots) 시험 성공 — RS-D0 최종 판정: PASS (경로 A)
+
+- 사용자가 봉봉(dots)에서 T-1~T-3 동일 절차 수행, 3 모두 성공. 서버 로그 대조
+  (2026-12-24 16:26 UTC):
+  - T-1 `rs_ping`(16:26:09): session `0f1c99f5`, ok
+  - T-2 `rs_create_test_record`(16:26:12): session `b8d51d9f`, label "Dots-T02-test",
+    record_id `9e955836-28f6-4115-82e5-151bc5bd5edf` 서버 발급
+  - T-3 `rs_get_test_record`(16:26:15): session `bd665710`, **동일 record_id**
+    found=true — write→read 왕복 일치
+  - 호출원: OpenAI egress IP 풀(9.129.43.16~31). 일반 ChatGPT와 동일한
+    `server/discover` 프로브 → initialize 폴백 패턴, 턴별 세션 생성/종료 관찰.
+- 판정: **RS-T01-DOTS PASS, RS-T02-DOTS PASS → RS-D0 최종 판정 PASS (경로 A:
+  커스텀 MCP Plugin → 봉봉)**. 상세 증거: docs/TEST-REPORT-D0.md.
+- PLAN.md §2.3 "A 또는 B의 가상 쓰기까지 성공하면 D1~D5를 우선 진행한다" →
+  **RS-D1 착수 권장** (사용자 승인 대기).
+- 주의: D0는 읽기/쓰기 각 1회 수행 — PLAN.md §11.2 "각 3회 이상 반복" 정량 목표는
+  D5 실증 항목임.
+- 남은 작업(사용자): 터널 중단(`--profile tunnel stop cloudflared`), ChatGPT 플러그인
+  삭제, (선택) DNS의 mcp CNAME 레코드 제거 — 미정리 시 no-auth 서버가 계속 공개 노출됨.

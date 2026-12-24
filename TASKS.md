@@ -17,15 +17,15 @@
 | D0-9 | Cloudflare Tunnel 설정 예시 문서 | [완료] | docs/D0-CLOUDFLARE-TUNNEL.md (실행은 사용자 승인 후) |
 | D0-10 | ChatGPT Plugin 등록·시험 절차 문서 | [완료] | docs/D0-CHATGPT-PLUGIN-SETUP.md |
 | D0-11 | 로컬 구현·자동 시험 (typecheck/unit/smoke/컨테이너) | [완료] | 결과: PROGRESS.md 참조 |
-| D0-12 | 터널 실연결 + 외부 healthz 확인 | [사용자 작업] | DNS/외부 공개 확인 필요 |
-| D0-13 | ChatGPT 플러그인 등록 + 일반 ChatGPT read→write→read | [사용자 작업] | 절차 문서 참조 |
-| D0-14 | 봉봉(dots) 동일 절차 시험 + 판정 기록 | [사용자 작업] | RS-T01/RS-T02 판정 |
+| D0-12 | 터널 실연결 + 외부 healthz 확인 | [완료] | 2026-12-25 사용자 수행, 공개 URL smoke 27/27 |
+| D0-13 | ChatGPT 플러그인 등록 + 일반 ChatGPT read→write→read | [완료] | RS-T01/T02-GPT PASS (2026-12-24 16:18 UTC) |
+| D0-14 | 봉봉(dots) 동일 절차 시험 + 판정 기록 | [완료] | RS-T01/T02-DOTS PASS — **경로 A** (2026-12-24 16:26 UTC) |
 
 ## 이후 단계 (PLAN.md §9, 착수 전 사용자 확인 필요)
 
 | ID | 내용 | 상태 |
 |---|---|---|
-| RS-D1 | 독립 Repo 정리, Compose/DB/인증 역할, 고정 fixture, API 계약, OAuth 도입 | [대기] |
+| RS-D1 | 독립 Repo 정리, Compose/DB/인증 역할, 고정 fixture, API 계약, OAuth 도입 | [대기] — RS-D0 PASS로 착수 승인 대기 |
 | RS-D2 | Intent Registry, 위임, L0~L3 정책 Core, idempotency | [대기] |
 | RS-D3 | Witness ACK, 상태 전이, veto/철회, Gmail SMTP Executor (테스트 Double 우선) | [대기] |
 | RS-D4 | Owner/Agent Portal, MCP 도구 완성 | [대기] |
