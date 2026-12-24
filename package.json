@@ -1,0 +1,33 @@
+{
+  "name": "record-seal-dots",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Record Seal x ChatGPT Dots - RS-D0 minimal MCP probe server (Streamable HTTP)",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "dev": "tsx watch src/server.ts",
+    "start": "node dist/server.js",
+    "test": "npm run build && node --test tests/unit/",
+    "smoke": "node tests/smoke.mjs"
+  },
+  "dependencies": {
+    "@fastify/rate-limit": "^11.3.1",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "fastify": "^5.12.10",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3"
+  },
+  "allowScripts": {
+    "better-sqlite3@13.2.0": true,
+    "esbuild@0.28.2": true
+  }
+}
