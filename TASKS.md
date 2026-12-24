@@ -1,0 +1,39 @@
+# TASKS.md — 작업 분해 및 상태
+
+상태 표기: [완료] / [진행] / [대기] / [사용자 작업]
+
+## RS-D0 — 최소 MCP Probe (PLAN.md §2.3)
+
+| ID | 작업 | 상태 | 비고 |
+|---|---|---|---|
+| D0-1 | Docker Compose 기반 MCP 서버 구축 | [완료] | 프로젝트명 `rs-dots-poc`, 루프백 바인딩 |
+| D0-2 | `/mcp` 엔드포인트 (Streamable HTTP, stateful 세션) | [완료] | POST/GET/DELETE, 세션 수·유휴 제한 |
+| D0-3 | `/healthz` 엔드포인트 | [완료] | 상태만 반환, rate limit 제외 |
+| D0-4 | MCP Tool 3종 구현 | [완료] | rs_ping / rs_create_test_record / rs_get_test_record |
+| D0-5 | 서버 측 UUID·생성시간 발급 | [완료] | crypto.randomUUID + ISO-8601 |
+| D0-6 | 테스트 기록 영속성 | [완료] | node:sqlite + named volume, 재시작 대조 확인 |
+| D0-7 | MCP 호출 로그 | [완료] | stdout JSON lines + `mcp_call_log` 테이블, 세션 ID 8자리 축약 |
+| D0-8 | MCP Inspector 테스트 | [완료] | CLI 모드: tools/list + 도구 3종 호출 확인 (2026-12-24) |
+| D0-9 | Cloudflare Tunnel 설정 예시 문서 | [완료] | docs/D0-CLOUDFLARE-TUNNEL.md (실행은 사용자 승인 후) |
+| D0-10 | ChatGPT Plugin 등록·시험 절차 문서 | [완료] | docs/D0-CHATGPT-PLUGIN-SETUP.md |
+| D0-11 | 로컬 구현·자동 시험 (typecheck/unit/smoke/컨테이너) | [완료] | 결과: PROGRESS.md 참조 |
+| D0-12 | 터널 실연결 + 외부 healthz 확인 | [사용자 작업] | DNS/외부 공개 확인 필요 |
+| D0-13 | ChatGPT 플러그인 등록 + 일반 ChatGPT read→write→read | [사용자 작업] | 절차 문서 참조 |
+| D0-14 | 봉봉(dots) 동일 절차 시험 + 판정 기록 | [사용자 작업] | RS-T01/RS-T02 판정 |
+
+## 이후 단계 (PLAN.md §9, 착수 전 사용자 확인 필요)
+
+| ID | 내용 | 상태 |
+|---|---|---|
+| RS-D1 | 독립 Repo 정리, Compose/DB/인증 역할, 고정 fixture, API 계약, OAuth 도입 | [대기] |
+| RS-D2 | Intent Registry, 위임, L0~L3 정책 Core, idempotency | [대기] |
+| RS-D3 | Witness ACK, 상태 전이, veto/철회, Gmail SMTP Executor (테스트 Double 우선) | [대기] |
+| RS-D4 | Owner/Agent Portal, MCP 도구 완성 | [대기] |
+| RS-D5 | 실제 봉봉 연결, 승인된 SMTP 실발송·거부 시나리오 | [대기] |
+| RS-D6 | 오류·호환성 보완, 실증 영상, 보안 정리 | [대기] |
+
+## 이관 메모 (RS-D0 → RS-D1)
+
+- D0의 SQLite/node:sqlite는 probe용이다. RS-D1에서 PostgreSQL + migration으로 교체 검토(PLAN.md §8).
+- D0는 인증이 없다. 공개 터널을 유지 중이면 가능한 한 빨리 내릴 것. 본체 인증(OAuth)은 RS-D1 필수 항목.
+- 세션 관리(in-memory Map)는 단일 인스턴스 가정이다. RS-D1에서 재검토.
