@@ -64,5 +64,21 @@ services:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
     command: ["tunnel", "--no-autoupdate", "run"]
 
+  # Quick Tunnel (trycloudflare.com) — DNS 변경 없이 D0 연결 시험용.
+  # - Cloudflare 계정/토큰 불필요. URLs는 무작위로 생성되며 재시작하면 변경된다.
+  # - Cloudflare가 프로덕션용으로 부적절다고 표기하므로 단기 연결 확인 전용이다.
+  # - 기동 자체가 외부 공개이므로 사용자 확인 후 실행한다.
+  # 사용: docker compose -p rs-dots-poc --profile quick up -d quicktunnel
+  # URL 확인: docker compose -p rs-dots-poc logs quicktunnel
+  # 종료: docker compose -p rs-dots-poc --profile quick stop quicktunnel
+  quicktunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: ["quick"]
+    restart: unless-stopped
+    depends_on:
+      mcp:
+        condition: service_healthy
+    command: ["tunnel", "--no-autoupdate", "--url", "http://mcp:8787"]
+
 volumes:
   rs-dots-data:
