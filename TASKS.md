@@ -38,11 +38,21 @@
 | D1-5 | 고정 fixture 시스템(서버 등록 메타데이터) | [완료] | 002_seed_fixtures migration 2종 + digest 검증(통합 9/9) |
 | D1-6 | API 계약(§6.2 REST + §6.1 MCP 읽기 도구) + contracts 패키지 | [완료] | 2026-12-25 — 계약 7도구 레지스트리, 상태 머신(§5.2 1:1), canonical RFC 8785, digest 고정 벡터 — 단위 28/28 |
 | D1-7 | 로컬 기동 + 권한 차단 시험(RS-T12 preview) + 플러그인 재등록/봉봉 재시험 | [완료] | 2026-12-25 — RS-T01/T02-GPT·DOTS PASS (TEST-REPORT-D1.md), cleanup 확인 2026-12-26 |
-| RS-D2 | Intent Registry, 위임, L0~L3 정책 Core, idempotency | [대기] |
+| RS-D2 | Intent Registry, 위임, L0~L3 정책 Core, idempotency | [진행] — 2026-12-26 세부 계획서 작성, 사용자 승인 대기 |
 | RS-D3 | Witness ACK, 상태 전이, veto/철회, Gmail SMTP Executor (테스트 Double 우선) | [대기] |
 | RS-D4 | Owner/Agent Portal, MCP 도구 완성 | [대기] |
 | RS-D5 | 실제 봉봉 연결, 승인된 SMTP 실발송·거부 시나리오 | [대기] |
 | RS-D6 | 오류·호환성 보완, 실증 영상, 보안 정리 | [대기] |
+
+### RS-D2 세부 작업 (세부 계획서 docs/RS-D2-Detailed-Plan-v1.0.md — 승인 대기)
+
+| ID | 작업 | 상태 | 비고 |
+|---|---|---|---|
+| D2-1 | 세부 계획서 작성 + 사용자 검토(결정 항목 1~5) | [진행] | 2026-12-26 작성, 승인 대기 |
+| D2-2 | S1: contracts 확장(ActionType 3종) + core/policy.ts + 단위시험 | [대기] | 등급 매트릭스, DENY 사유, 해시 벡터 |
+| D2-3 | S2: migration 003(drafts·input_hash) + repositories + Owner API + 통합시험 | [대기] | 위임 등록/철회/스코핑, audit 체인 |
+| D2-4 | S3: Agent REST + MCP 도구 4종 + 멱등 집행 + 통합시험(RS-T03/07/10/11/12) | [대기] | L0/L1 실행, L2/L3 접수 |
+| D2-5 | S4: smoke flow 모드 + 전체 게이트 + TEST-REPORT-D2 | [대기] | 로컬 판정 기록 |
 
 ## 이관 메모 (RS-D0 → RS-D1)
 
