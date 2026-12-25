@@ -500,3 +500,32 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
   (client scope는 이미 생성됨 — 선택 가능 상태).
 - 정리 대상: 시뮬레이션 등록 클라이언트 3종("ChatGPT Connector Sim",
   "ChatGPT Connector Sim 2", "ChatGPT Connector Sim Defaults") 삭제.
+
+### 2026-12-25 (속기 15) — ChatGPT authorize 실패(Invalid scopes) 근본원인 + 수정
+
+- Keycloak 로그 증거:
+  - 13:41 DCR 403(openid 허용목록 미포함 — 사용자 1단계 적용 전 시점) → 이후 적용되어
+    **DCR 성공**: ChatGPT 클라이언트 `80b39dae-dc0e-4087-8c18-55a5f74c7bd4`(name "ChatGPT",
+    redirect=stable `connector_platform_oauth_redirect` — RFC 9207 경로 사용 확인).
+  - 13:58/14:01 브라우저 authorize 요청 도달:
+    `Invalid scopes: openid email offline_access rs.tools.read rs.tools.write rs.owner`
+  - 클라이언트 스코프 배정 검사(진단): DCR 클라이언트에는 realm default
+    (web-origins/acr/roles/profile/basic/email + optional)만 배정 —
+    **rs.tools.*/rs.owner 미배정** → authorize 거부. ChatGPT는 DCR scope 필드에
+    rs.tools.*를 넣지 않고 authorize 시점에(resource metadata 기반) 요청하는 동작 확인.
+- 수정:
+  - bootstrap.mjs `ensureRealmDefaultScope` — rs.tools.read/write/owner를 **realm-level
+    default**로 지정(endpoint `default-default-client-scopes` — API 명세 확인).
+    신규 DCR 클라이언트에 자동 배정.
+  - **일회성 운영 조치**: 기존 ChatGPT 클라이언트(80b39dae)에 3 스코프 default 부여
+    (204×3) — realm default는 기존 클라이언트에 소급 미적용.
+  - api error handler에 content-type/accept/ip 로그 추가 — 415(Unsupported Media Type,
+    13:57~58 POST /mcp 4회) 추적용. 원인 미확정, 재발 시 실제 값 확인 가능.
+- 회귀: 통합 18/18 (I-3 owner 격리 유지 — realm default는 기존 클라이언트 무소급 +
+  bootstrap default-clear 동기화).
+- 관측 메모: 13:40:15 initialize 200 (ip 172.20.0.6, 내부) — 시험 컨테이너로 추정,
+  ChatGPT 아님(외부 XFF 없으면 내부 IP 기록).
+- **잔여(사용자)**: rs-owner-demo 사용자 존재 확인(작업 4 미확인 상태) → ChatGPT
+  reconnect 재시도(플러그인 재추가 불필요 — 현재 클라이언트 수정 완료).
+  예상: 브라우저 Keycloak 로그인 → (Temporary ON이면 비밀번호 변경) → consent →
+  복귀 → 도구 3종.

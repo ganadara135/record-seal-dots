@@ -224,6 +224,42 @@ async function ensureScopeAudienceMapper(scopeName) {
   console.log(`scope audience mapper added: ${scopeName} → ${AUDIENCE}`);
 }
 
+/**
+ * realm-level default client scope 지정 — DCR 자동 등록 클라이언트(ChatGPT 등)가
+ * 생성 시 이 스코프들을 자동으로 배정받도록 한다.
+ *
+ * 배경(S5 실측): ChatGPT의 DCR 클라이언트에는 realm default 스코프만 배정되고
+ * rs.tools.*가 없어 authorize 단계에서 "Invalid scopes"로 거부되었다.
+ * realm default는 **새로 생성되는 클라이언트**에게만 소급 적용된다 — 기존 클라이언트는
+ * 별도 부여가 필요하다(일회성 운영 조치로 처리, PROGRESS 기록).
+ *
+ * endpoint: default-default-client-scopes (realm default vs client default 구분 —
+ * keycloak REST API 명세).
+ */
+async function ensureRealmDefaultScope(scopeName) {
+  const scopeId = scopeIds.get(scopeName);
+  if (scopeId === undefined) {
+    console.warn(`scope id 미확인 — realm default skip: ${scopeName}`);
+    return;
+  }
+  const list = await getJson(`/admin/realms/${REALM}/default-default-client-scopes`);
+  if (!list.json) {
+    console.warn(`realm default scopes 조회 실패 ${scopeName} (${list.status})`);
+    return;
+  }
+  if (list.json.some((s) => s.id === scopeId)) {
+    return;
+  }
+  const ar = await call("PUT", `/admin/realms/${REALM}/default-default-client-scopes/${scopeId}`);
+  if (!ar.ok) {
+    console.warn(
+      `realm default scope 배정 실패 ${scopeName} (${ar.status}): ${(await ar.text()).slice(0, 200)}`
+    );
+    return;
+  }
+  console.log(`realm default scope added: ${scopeName}`);
+}
+
 /** discovery advertisement 축소 (best-effort — 실패는 warn만). */
 async function hideScopesFromDiscovery() {
   const list = await getJson(`/admin/realms/${REALM}/client-scopes`);
@@ -412,6 +448,7 @@ async function main() {
   await ensureOpenidScope();
   for (const name of ["rs.tools.read", "rs.tools.write", "rs.owner"]) {
     await ensureScopeAudienceMapper(name);
+    await ensureRealmDefaultScope(name);
   }
   await hideScopesFromDiscovery();
 

@@ -159,6 +159,10 @@ async function main(): Promise<void> {
       status: statusCode,
       method: request.method,
       url: request.url,
+      ip: request.ip,
+      // 415(Unsupported Media Type) 추적용 — ChatGPT 커넥터의 실제 content-type 확인 (S5)
+      contentType: request.headers["content-type"] ?? null,
+      accept: request.headers.accept ?? null,
       error: safeErrorText(error),
     });
     if (!reply.sent) {
