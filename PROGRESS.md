@@ -205,3 +205,17 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
   D5 실증 항목임.
 - 남은 작업(사용자): 터널 중단(`--profile tunnel stop cloudflared`), ChatGPT 플러그인
   삭제, (선택) DNS의 mcp CNAME 레코드 제거 — 미정리 시 no-auth 서버가 계속 공개 노출됨.
+
+### 2026-12-25 (속기 4) — 시험 후 정리: 터널 중단
+
+- 사용자 지시(남은 작업 1번)에 따라 `docker compose -p rs-dots-poc --profile tunnel stop cloudflared` 실행.
+- cloudflared 컨테이너 **중지 확인** ("Container rs-dots-poc-cloudflared-1 Stopped").
+  D0 no-auth 서버의 외부 노출 종료.
+- `mcp` 컨테이너는 로컬 루프백(127.0.0.1:8787)으로 유지 — 외부 노출 없음.
+- 공개 URL 비활성 검증(2026-12-25, 터널 중단 직후): `https://mcp.sas-security.site/healthz` →
+  **Cloudflare error 1033** (터널 커넥터 없음) — 외부 도달 종료 확인.
+  CNAME 레코드는 아직 존재(터널 재사용 시 그대로 동작).
+- 사용자 잔여 작업:
+  - ChatGPT에서 `Record Seal D0 (test)` 플러그인 삭제
+  - (선택) Cloudflare DNS `mcp` CNAME — RS-D1 터널 재사용 계획이면 유지, 아니면 제거
+  - `.env` 터널 토큰: RS-D1까지 보관, 프로젝트 종료 시 폐기 (PLAN.md §12)
