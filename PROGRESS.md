@@ -403,3 +403,31 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
 - 다음 S5(D1-7 잔여, 사용자 실측): 터널 hostname 2번째(`auth.sas-security.site` →
   `http://keycloak:8080`) 추가 + `mcp` hostname 값 `http://api:8787` 갱신(대시보드),
   ChatGPT 플러그인 재등록(OAuth), 봉봉 재시험, I-6/I-8 실측, ADR-002 보강.
+
+### 2026-12-25 (속기 12) — S5 구성 전환 완료 (OpenCode 작업분) — 로컬 게이트 재실행 전체 통과
+
+- **Keycloak 공개 issuer 전환**(계획서 §8-2 2단계 방식 실행):
+  - keycloak env: `KC_HOSTNAME=auth.sas-security.site`, `KC_PROXY_HEADERS=xforwarded`,
+    `KC_HOSTNAME_STRICT=false`(터널 경유에도 Host: keycloak:8080로 도달 — strict 모드는 거부함)
+  - api env: `KEYCLOAK_ISSUER=https://auth.sas-security.site/realms/rs-d0`(iss 클레임 검증),
+    `KEYCLOAK_JWKS_URL=http://keycloak:8080/realms/rs-d0/protocol/openid-connect/certs`
+    (내부 JWKS 조회 — **split-horizon**), `RS_PUBLIC_BASE_URL=https://mcp.sas-security.site`
+  - config.ts: `KEYCLOAK_JWKS_URL` 선택 환경 변수 추가(미설정 시 issuer 파생 — S3 호환)
+- **시험 스크립트**: 토큰 발급 요청에 `X-Forwarded-Proto: https` 헤더 균일 첨부
+  (Keycloak xforwarded 모드에서 issuer scheme 결정 — 미전송 시 http scheme 발급되어
+  api 검증과 불일치. smoke/persist-check/auth.test 3종 적용)
+- 게이트 결과(스택 재기동 후 재실행):
+  - typecheck 0 오류, 단위 **28/28**(config 테스트에 JWKS override 추가)
+  - 통합 **18/18** — **공개 issuer 검증 통과**: 내부 토큰 발급(XFP 헤더) →
+    iss=https://auth.sas-security.site/realms/rs-d0 → api 공개 issuer 검증 일치 →
+    권한 차단 매트릭스 그대로 통과
+  - smoke 인증 모드 **30/30**, 호스트 비인증 모드 **6/6**(401+WWW-Authenticate)
+  - call-log 정상(probe_records 11건), DB 무변경(postgres 볼륨 유지 — S3 영속성 검증 유지)
+- **docs/D1-CHATGPT-OAUTH-SETUP.md 작성**: 사용자 실측 절차 일체 —
+  터널 hostname 2종 갱신/추가, 외부 도달성 확인(issuer M-1 포함), Keycloak rs-d0
+  realm 사용자 생성, redirect_uri 실측 캡처 절차(invalid redirect_uri 오류 시
+  브라우저 URL에서 복사 → OpenCode 등록), DCR 강제 시 BLOCKED 결정 트리(우회 금지),
+  플러그인 등록, T-1~T-3, 봉봉 재시험, 서버 대조 체크리스트, 기록 양식, 정리.
+- **잔여(사용자 실측)**: 터널 대시보드 hostname 갱신(`mcp`→`http://api:8787`) +
+  `auth` 추가 → 터널 기동 → Keycloak 사용자 생성 → 플러그인 등록(OAuth) →
+  일반 ChatGPT → 봉봉 재시험 → TEST-REPORT-D1 기록 → cleanup.

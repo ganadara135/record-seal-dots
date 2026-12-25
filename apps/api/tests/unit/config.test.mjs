@@ -24,6 +24,7 @@ test("loadConfig: 환경 변수 반영", () => {
     PORT: "9000",
     DATABASE_URL: "postgres://rs_api:test@db:5432/rs_api",
     KEYCLOAK_ISSUER: "https://auth.example.test/realms/rs-d0/",
+    KEYCLOAK_JWKS_URL: "http://keycloak:8080/realms/rs-d0/protocol/openid-connect/certs",
     RS_API_AUDIENCE: "custom-aud",
     RS_PUBLIC_BASE_URL: "https://mcp.example.test",
     TRUST_PROXY: "true",
@@ -35,7 +36,11 @@ test("loadConfig: 환경 변수 반영", () => {
   assert.equal(config.databaseUrl, "postgres://rs_api:test@db:5432/rs_api");
   // issuer 끝 슬래시 제거
   assert.equal(config.keycloakIssuer, "https://auth.example.test/realms/rs-d0");
-  assert.equal(config.jwksUrl, "https://auth.example.test/realms/rs-d0/protocol/openid-connect/certs");
+  // JWKS URL은 별도 지정이 우선 (S5 split-horizon)
+  assert.equal(
+    config.jwksUrl,
+    "http://keycloak:8080/realms/rs-d0/protocol/openid-connect/certs"
+  );
   assert.equal(config.rsApiAudience, "custom-aud");
   assert.equal(config.rsPublicBaseUrl, "https://mcp.example.test");
   assert.equal(config.trustProxy, true);

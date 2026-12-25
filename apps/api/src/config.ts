@@ -18,9 +18,17 @@ export interface AppConfig {
   port: number;
   /** PostgreSQL 연결 URL — compose가 .env의 POSTGRES_PASSWORD로 조립해 주입(S2~). */
   databaseUrl: string;
-  /** Keycloak realm issuer — S3: 내부 URL, S5: 공개 URL로 전환(계획서 M-1 실측). */
+  /**
+   * Keycloak realm issuer — 토큰 iss 클레임 검증용.
+   * S5: 공개 URL(https://auth.sas-security.site/realms/rs-d0) — 터널 뒤 ChatGPT가
+   * 보는 issuer와 일치해야 한다.
+   */
   keycloakIssuer: string;
-  /** JWKS 조회 URL — issuer에서 파생(compose 네트워크 내부 경로). */
+  /**
+   * JWKS 조회 URL — api 컨테이너가 실제로 키를 가져오는 경로(네트워크 내부).
+   * 미설정 시 issuer에서 파생(S3 방식 — 내부 issuer일 때만 유효).
+   * S5 split-horizon: 공개 issuer + 내부 JWKS URL을 별개로 지정한다.
+   */
   jwksUrl: string;
   /** 허용 audience (결정 D-6 — Keycloak audience mapper 값과 일치). */
   rsApiAudience: string;
@@ -74,7 +82,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     port,
     databaseUrl: requireString(env, "DATABASE_URL"),
     keycloakIssuer,
-    jwksUrl: `${keycloakIssuer}/protocol/openid-connect/certs`,
+    jwksUrl:
+      optionalString(env.KEYCLOAK_JWKS_URL) ??
+      `${keycloakIssuer}/protocol/openid-connect/certs`,
     rsApiAudience: optionalString(env.RS_API_AUDIENCE) ?? "rs-api",
     rsPublicBaseUrl:
       optionalString(env.RS_PUBLIC_BASE_URL) ?? `http://127.0.0.1:${port}`,

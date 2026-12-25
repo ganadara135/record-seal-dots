@@ -68,7 +68,12 @@ async function callSafely(client, name, args) {
 async function fetchTestToken() {
   const res = await fetch(TOKEN_URL, {
     method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
+    // x-forwarded-proto: Keycloak이 xforwarded 모드에서 issuer scheme을 이 헤더로
+    // 결정한다(S5 공개 issuer = https). 내부 시험도 공개 issuer와 동일하게 발급받기 위해 필수.
+    headers: {
+      "content-type": "application/x-www-form-urlencoded",
+      "x-forwarded-proto": "https",
+    },
     body: new URLSearchParams({
       grant_type: "client_credentials",
       client_id: CLIENT_ID,

@@ -33,7 +33,11 @@ const requestInit = {};
 if (TOKEN_URL !== "" && CLIENT_SECRET !== "") {
   const res = await fetch(TOKEN_URL, {
     method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
+    // x-forwarded-proto: S5 공개 issuer(https) 일치를 위해 필수 (smoke.mjs 참조)
+    headers: {
+      "content-type": "application/x-www-form-urlencoded",
+      "x-forwarded-proto": "https",
+    },
     body: new URLSearchParams({
       grant_type: "client_credentials",
       client_id: CLIENT_ID,

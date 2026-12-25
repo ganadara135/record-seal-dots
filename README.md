@@ -143,7 +143,10 @@ docker compose -p rs-dots-poc run --rm -v "${PWD}:/work" -w /work `
 ## 외부 연결 (사용자 작업, 별도 확인 필요)
 
 1. Cloudflare Tunnel: [docs/D0-CLOUDFLARE-TUNNEL.md](docs/D0-CLOUDFLARE-TUNNEL.md)
-2. ChatGPT Plugin 등록 및 봉봉 시험: [docs/D0-CHATGPT-PLUGIN-SETUP.md](docs/D0-CHATGPT-PLUGIN-SETUP.md)
+2. **ChatGPT Plugin 등록 및 봉봉 시험 (OAuth — 현재 절차)**:
+   [docs/D1-CHATGPT-OAUTH-SETUP.md](docs/D1-CHATGPT-OAUTH-SETUP.md)
+3. (참고) D0 no-auth 시절 절차: [docs/D0-CHATGPT-PLUGIN-SETUP.md](docs/D0-CHATGPT-PLUGIN-SETUP.md)
+   — S3부터 `/mcp`가 OAuth 필수라 더 이상 동작하지 않는다.
 
 목표 공개 주소: `https://mcp.sas-security.site/mcp`
 **DNS 변경 및 외부 공개는 사용자 확인 후에만 진행한다** (PLAN.md 제한 사항).
@@ -168,7 +171,8 @@ docker compose -p rs-dots-poc run --rm -v "${PWD}:/work" -w /work `
 | [PROGRESS.md](PROGRESS.md) | 진행 상황·시험 결과 로그 |
 | [AGENTS.md](AGENTS.md) | 저장소/실행 권한 경계 (AI 에이전트 규칙) |
 | [docs/D0-CLOUDFLARE-TUNNEL.md](docs/D0-CLOUDFLARE-TUNNEL.md) | 터널 설정 예시 |
-| [docs/D0-CHATGPT-PLUGIN-SETUP.md](docs/D0-CHATGPT-PLUGIN-SETUP.md) | Plugin 등록·시험 절차 |
+| [docs/D1-CHATGPT-OAUTH-SETUP.md](docs/D1-CHATGPT-OAUTH-SETUP.md) | Plugin 등록·시험 절차 (OAuth — S5) |
+| [docs/D0-CHATGPT-PLUGIN-SETUP.md](docs/D0-CHATGPT-PLUGIN-SETUP.md) | (과거) D0 no-auth 시절 절차 |
 | [docs/TEST-REPORT-D0.md](docs/TEST-REPORT-D0.md) | RS-D0 연결 시험 보고서 — **PASS(경로 A)** |
 | [docs/ADR-001-SCOPE.md](docs/ADR-001-SCOPE.md) · [ADR-002-AUTH](docs/ADR-002-AUTH.md) · [ADR-003-ENFORCEMENT](docs/ADR-003-ENFORCEMENT.md) | RS-D1 설계 결정 (**승인** 2026-12-25) |
 | [docs/RS-D1-Detailed-Plan-v1.0.md](docs/RS-D1-Detailed-Plan-v1.0.md) | RS-D1 세부 계획서 (**승인** 2026-12-25) |
