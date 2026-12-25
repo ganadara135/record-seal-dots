@@ -39,7 +39,7 @@
 | D1-6 | API 계약(§6.2 REST + §6.1 MCP 읽기 도구) + contracts 패키지 | [완료] | 2026-12-25 — 계약 7도구 레지스트리, 상태 머신(§5.2 1:1), canonical RFC 8785, digest 고정 벡터 — 단위 28/28 |
 | D1-7 | 로컬 기동 + 권한 차단 시험(RS-T12 preview) + 플러그인 재등록/봉봉 재시험 | [완료] | 2026-12-25 — RS-T01/T02-GPT·DOTS PASS (TEST-REPORT-D1.md), cleanup 확인 2026-12-26 |
 | RS-D2 | Intent Registry, 위임, L0~L3 정책 Core, idempotency | [완료] — 2026-12-26 (TEST-REPORT-D2 로컬 게이트 PASS, 터널 미기동) |
-| RS-D3 | Witness ACK, 상태 전이, veto/철회, Gmail SMTP Executor (테스트 Double 우선) | [대기] |
+| RS-D3 | Witness ACK, 상태 전이, veto/철회, Gmail SMTP Executor (테스트 Double 우선) | [진행] — 2026-12-26 세부 계획서 작성, 사용자 승인 대기 |
 | RS-D4 | Owner/Agent Portal, MCP 도구 완성 | [대기] |
 | RS-D5 | 실제 봉봉 연결, 승인된 SMTP 실발송·거부 시나리오 | [대기] |
 | RS-D6 | 오류·호환성 보완, 실증 영상, 보안 정리 | [대기] |
@@ -53,6 +53,17 @@
 | D2-3 | S2: migration 003 + repositories + Owner API + **Agent REST(앞당김)** + 통합시험 | [완료] | 2026-12-26 — 통합 38/38 (delegation 20신규, 2회 연속 반복 실행 검증), 단위 49/49 |
 | D2-4 | S3: MCP 도구 4종 등록(rs_get_scope/rs_list_test_contacts/rs_request_action/rs_get_request_status) + tools/list 계약 검증 | [완료] | 2026-12-26 — 도구별 스코프 검사, 통합 48/48 (mcp-tools 10신규), smoke 35/35 |
 | D2-5 | S4: smoke flow 모드 + 전체 게이트 + TEST-REPORT-D2 | [완료] | 2026-12-26 — smoke 48/48(flow 13신규), d2-verify VERIFY_OK×3, TEST-REPORT-D2 작성 |
+
+### RS-D3 세부 작업 (세부 계획서 docs/RS-D3-Detailed-Plan-v1.0.md — 승인 대기)
+
+| ID | 작업 | 상태 | 비고 |
+|---|---|---|---|
+| D3-1 | 세부 계획서 작성 + 사용자 검토(결정 항목 1~5) | [진행] | 2026-12-26 작성, 승인 대기 |
+| D3-2 | S1: migration 004(receipts·smtp_deliveries) + core 서명/메시지 순수 함수 + 단위시험 | [대기] | Ed25519 도메인 분리, 메시지 규칙, review window 계산 |
+| D3-3 | S2: witness 서비스(별도 컨테이너) + compose 배선 + 검증 CLI + 통합시험 | [대기] | 키 자체 생성·비공개, ACK 멱등, records 409 |
+| D3-4 | S3: worker(ACK 펌프·sweep·선점·전송·회수) + 실행 통합시험(RS-T04/05-fast/08/09/14/19) | [대기] | fast-forward 기법(D-8 하네스 DB) |
+| D3-5 | S4: veto 엔드포인트 + 경쟁조건(RS-T13) + GMAIL_SMTP 게이트(RS-T18) + T15/T20 | [대기] | veto_too_late, config 차단, outbox 검증 |
+| D3-6 | S5: L3 실측 60초(RS_TEST_SLOW) + smoke 확장 + 전체 게이트 + TEST-REPORT-D3 | [대기] | 권위 실행 1회 |
 
 ## 이관 메모 (RS-D0 → RS-D1)
 
