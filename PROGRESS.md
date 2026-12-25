@@ -238,3 +238,26 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
     상태 머신 1:1, 감사 한계 문서화, 로그 원칙.
 - TASKS.md에 RS-D1 세부 분해(D1-1~D1-7) 추가.
 - **다음: 사용자 ADR 검토 → 승인 시 D1-2(구조 재편)부터 구현.**
+
+### 2026-12-25 (속기 6) — RS-D1 세부 계획서 v1.0 작성 (사용자 검토 대기)
+
+- 사용자 요청에 따라 `docs/RS-D1-Detailed-Plan-v1.0.md` 작성:
+  - 기술 설계 결정 9건(D-1~D-9): npm workspaces monorepo, PostgreSQL 16 + node-pg-migrate
+    (ORM 없음), Keycloak 26, jose 기반 토큰 검증, audience 정책, RFC 8785 방식 canonical JSON,
+    D0 probe의 pg 이관, 서비스명 api 개명 등
+  - 변경 후 저장소 구조 트리 + D1-2~D1-7 워크 패키지(각 수용 기준·커밋 계획·리스크)
+  - compose 토폴로지: postgres/keycloak 호스트 포트 미노출(터널 경유만)
+  - 시험 매트릭스: 단위 5 + 권한 차단 통합 10(I-1~I-10) + 수동/실측 3(M-1~M-3)
+  - 실행 단계 S1~S5 + 단계별 게이트, 리스크·오픈 쿼스천 7건, 사용자 결정 항목 7건
+- 사전 설계 조사: SDK 1.32 auth 모듈 확인 — `OAuthTokenVerifier`/`AuthInfo` 인터페이스 존재,
+  `requireBearerAuth` 미들웨어는 Express 전용(Fastify 불가), StreamableHTTP transport는
+  `req.auth` 전달 지원 → 결정 D-4(jose 자체 검증기 + SDK 인터페이스) 근거 확보.
+- ADR 3종 + 계획서는 모두 **제안 상태** — 사용자 검토(계획서 §10 체크리스트) 후 착수.
+
+### 2026-12-25 (속기 7) — 사용자 검토 승인 + S1 착수
+
+- 사용자 승인(결정 항목별): **(1) Keycloak 선택 (2) npm workspaces + node-pg-migrate +
+  pg(ORM 없음) (3) auth.sas-security.site 서브도메인 진행 (4) .env 시크릿 사용자 직접
+  생성 (5) ChatGPT 플러그인 재등록 + 봉봉 재시험.**
+- ADR-001/002/003, RS-D1-Detailed-Plan-v1.0 상태 → "승인"으로 변경, 계획서 §10 체크리스트 완료 처리.
+- **S1(D1-2 구조 재편) 착수** — 결과·게이트는 속기 8에 기록.
