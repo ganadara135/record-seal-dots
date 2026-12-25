@@ -143,4 +143,9 @@ test("I-9: /healthz·metadata 라우트는 공개 (200)", async () => {
   assert.equal(m.status, 200);
   const meta = await m.json();
   assert.ok(Array.isArray(meta.scopes_supported), "scopes_supported 배열 아님");
+  // RFC 9728 접미사 변형 — 리소스 경로 기반 파생 조회도 지원해야 한다
+  const m2 = await fetch(`${API}/.well-known/oauth-protected-resource/mcp`);
+  assert.equal(m2.status, 200);
+  const meta2 = await m2.json();
+  assert.equal(meta2.resource, meta.resource);
 });

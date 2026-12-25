@@ -195,13 +195,19 @@ async function main(): Promise<void> {
     }
   );
 
-  // OAuth Protected Resource Metadata (공개) — 401 WWW-Authenticate가 참조하는 문서
-  app.get("/.well-known/oauth-protected-resource", async () => ({
-    resource: config.rsPublicBaseUrl,
+  // OAuth Protected Resource Metadata (RFC 9728, 공개) — 401 WWW-Authenticate가 참조.
+  // - resource = MCP 서버 canonical URI(rsResourceUrl, 기본 ${공개 base}/mcp)
+  //   — 클라이언트가 접속 URL과 일치 검증을 수행하므로 origin만 반환하면 거부될 수 있다.
+  // - 원본 경로 + 리소스 경로 접미사 변형을 모두 제공한다(RFC 9728 파생 규칙 —
+  //   일부 클라이언트는 WWW-Authenticate 파라미터 대신 접미사 경로를 파생해 조회한다).
+  const protectedResourceMetadata = () => ({
+    resource: config.rsResourceUrl,
     authorization_servers: [config.keycloakIssuer],
     scopes_supported: ["rs.tools.read", "rs.tools.write", "rs.owner"],
     bearer_methods_supported: ["header"],
-  }));
+  });
+  app.get("/.well-known/oauth-protected-resource", async () => protectedResourceMetadata());
+  app.get("/.well-known/oauth-protected-resource/*", async () => protectedResourceMetadata());
 
   // API 계약 스터브 (역할/스코프 가드 + 501) — D1 범위, 구현은 D2(agent)/D4(owner)
   registerStubRoutes(app, {

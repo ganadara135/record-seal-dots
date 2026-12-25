@@ -431,3 +431,35 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
 - **잔여(사용자 실측)**: 터널 대시보드 hostname 갱신(`mcp`→`http://api:8787`) +
   `auth` 추가 → 터널 기동 → Keycloak 사용자 생성 → 플러그인 등록(OAuth) →
   일반 ChatGPT → 봉봉 재시험 → TEST-REPORT-D1 기록 → cleanup.
+
+### 2026-12-25 (속기 13) — ChatGPT OAuth 연결 실패 진단 + 수정 (M-1 완료)
+
+- 증상: 플러그인 reconnect 시 "This app does not provide a browser setup URL right now".
+- 대시보드 수정 경과: 최초 구설정 잔존(`http://mcp:8787`, `http://keycloak:550` 오타) →
+  사용자 삭제/재추가로 해결, 양 hostname 정상화 확인.
+- **M-1 실측 완료**: issuer = `https://auth.sas-security.site/realms/rs-d0` (**https 확인**),
+  RFC 8414 + OIDC discovery 모두 제공, scopes_supported에 rs.tools.read/write·rs.owner 포함.
+- 진단(tools/oauth-probe.mjs, 공개 URL 실측):
+  1. **DCR 403(근본 원인)** — Keycloak 익명(anonymous) 클라이언트 등록이 'Trusted Hosts' 정책에
+     거부됨(기본 신뢰 호스트 목록 비어 있음). OpenAI 공식 문서 확인: ChatGPT는
+     정적 자격증명 → CIMD → **DCR** 순으로 클라이언트를 등록하며, DCR 미구성 시
+     브라우저 승인 URL을 구성할 수 없게 됨 → 관측된 에러와 일치.
+  2. metadata `resource` 필드가 origin만 반환 — MCP canonical URI(서버 전체 URL)
+     검증 클라이언트에서 거부 위험.
+  3. RFC 9728 접미사 경로 변형(`/.well-known/oauth-protected-resource/mcp`) 404 —
+     경로를 파생해 조회하는 클라이언트 위험.
+- 수정(OpenCode):
+  - config `RS_RESOURCE_URL`(기본 `${RS_PUBLIC_BASE_URL}/mcp`) — metadata resource = canonical URI
+  - metadata 라우트 접미사 와일드카드 추가
+  - tools/oauth-probe.mjs 영구화(진단 도구)
+  - auth.test I-9에 접미사 변형 검사 추가
+  - 게이트: 단위 28/28, 통합 18/18, probe [2][3] 수정 확인
+- 외부 조사(해결 재료): ChatGPT callback 호스트 = **chatgpt.com**
+  (공유 `connector_platform_oauth_redirect` / 커넥션별 `connector/oauth/{id}`),
+  Keycloak 관리 콘솔 경로: Clients → Client registration → Anonymous access policies →
+  Trusted Hosts(chatgpt.com 추가, sender-match off, Client URIs Must Match on) +
+  Allowed Client Scopes(rs.tools.read/write/owner 추가).
+- **잔여(사용자)**: 위 Keycloak 관리 콘솔 설정 후 reconnect 재시도.
+  보안 메모: 익명 DCR 활성은 chatgpt.com redirect 클라이언트의 제3자 등록을 허용 —
+  PoC 기간 한정(비민감 fixture·단기 터널·Consent Required 유지), 종료 후
+  자동 등록 클라이언트 삭제 + 설정 원복 + 터널 중단.

@@ -14,6 +14,8 @@ test("loadConfig: 기본값", () => {
   assert.equal(config.jwksUrl, `${TEST_KC_ISSUER}/protocol/openid-connect/certs`);
   assert.equal(config.rsApiAudience, "rs-api");
   assert.equal(config.rsPublicBaseUrl, "http://127.0.0.1:8787");
+  // canonical resource 기본값 = 공개 base + /mcp
+  assert.equal(config.rsResourceUrl, "http://127.0.0.1:8787/mcp");
   assert.equal(config.trustProxy, false);
   assert.equal(config.rateLimit.max, 300);
 });
@@ -27,6 +29,7 @@ test("loadConfig: 환경 변수 반영", () => {
     KEYCLOAK_JWKS_URL: "http://keycloak:8080/realms/rs-d0/protocol/openid-connect/certs",
     RS_API_AUDIENCE: "custom-aud",
     RS_PUBLIC_BASE_URL: "https://mcp.example.test",
+    RS_RESOURCE_URL: "https://mcp.example.test/custom",
     TRUST_PROXY: "true",
     RATE_LIMIT_MAX: "50",
     RATE_LIMIT_WINDOW_MS: "30000",
@@ -43,6 +46,7 @@ test("loadConfig: 환경 변수 반영", () => {
   );
   assert.equal(config.rsApiAudience, "custom-aud");
   assert.equal(config.rsPublicBaseUrl, "https://mcp.example.test");
+  assert.equal(config.rsResourceUrl, "https://mcp.example.test/custom");
   assert.equal(config.trustProxy, true);
   assert.equal(config.rateLimit.max, 50);
   assert.equal(config.rateLimit.timeWindowMs, 30000);

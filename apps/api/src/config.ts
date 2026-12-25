@@ -32,8 +32,14 @@ export interface AppConfig {
   jwksUrl: string;
   /** 허용 audience (결정 D-6 — Keycloak audience mapper 값과 일치). */
   rsApiAudience: string;
-  /** 공개 기준 URL — OAuth 메타데이터 resource/WWW-Authenticate 용도. */
+  /** 공개 기준 URL — WWW-Authenticate의 resource_metadata 경로 기반. */
   rsPublicBaseUrl: string;
+  /**
+   * MCP 서버 canonical URI — Protected Resource Metadata의 resource 필드(RFC 8707/9728).
+   * 클라이언트는 이 값이 자신이 접속하는 서버 URL과 일치하는지 검증한다.
+   * 기본값: RS_PUBLIC_BASE_URL + "/mcp".
+   */
+  rsResourceUrl: string;
   trustProxy: boolean;
   maxSessions: number;
   sessionIdleMs: number;
@@ -77,6 +83,8 @@ function optionalString(raw: string | undefined): string | undefined {
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const port = parsePort(env.PORT ?? "8787");
   const keycloakIssuer = requireString(env, "KEYCLOAK_ISSUER").replace(/\/+$/, "");
+  const rsPublicBaseUrl =
+    optionalString(env.RS_PUBLIC_BASE_URL) ?? `http://127.0.0.1:${port}`;
   return {
     host: env.HOST ?? "0.0.0.0",
     port,
@@ -86,8 +94,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       optionalString(env.KEYCLOAK_JWKS_URL) ??
       `${keycloakIssuer}/protocol/openid-connect/certs`,
     rsApiAudience: optionalString(env.RS_API_AUDIENCE) ?? "rs-api",
-    rsPublicBaseUrl:
-      optionalString(env.RS_PUBLIC_BASE_URL) ?? `http://127.0.0.1:${port}`,
+    rsPublicBaseUrl,
+    rsResourceUrl: optionalString(env.RS_RESOURCE_URL) ?? `${rsPublicBaseUrl}/mcp`,
     // 터널/리버스 프록시 뒤에서 실제 클라이언트 IP(X-Forwarded-For)를 사용할지 여부.
     // 앱 포트가 루프백에게만 바인딩된 compose 구성에서만 true로 설정한다.
     trustProxy: env.TRUST_PROXY === "true",
