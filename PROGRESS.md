@@ -618,3 +618,28 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
 - 한계 기록: 두 principal 간 격리는 rs-test-client 단일 서비스 계정(sub 동일)
   으로 재현 불가 — SQL 스코핑+랜덤 UUID 404로 검증, 이원화는 D4(rs-owner
   서비스 계정 활성화)에서 보강. 만료 경계는 단위시험만(통합 60초 대기 제외).
+
+### 2026-12-26 — RS-D2 S3 완료: MCP 도구 4종 등록 (속기 19)
+
+- tools-policy.ts(신규): rs_get_scope·rs_list_test_contacts(L0, 요청 행
+  없음 — 최소 운영 로그만)·rs_request_action(쓰기, idempotentHint)·
+  rs_get_request_status 등록. contracts의 .shape을 inputSchema로 직접 사용
+  (스키마 단일 원천 — SDK 1.32 zod4 peer 확인됨).
+- **도구별 스코프 검사 신설**: 엔드포인트 훅(any-of) 아래에서 읽기 도구
+  rs.tools.read / rs_request_action rs.tools.write 요구 — REST agent 라우트
+  와 동일 규칙(ADR-003 불변식 2 정합). read 전용 토큰의 rs_request_action
+  isError(insufficient_scope) 통합시험으로 검증.
+- 신원: transport의 요청별 authInfo(streamableHttp req.auth → protocol
+  extra.authInfo — SDK 소스 확인) → authSubject/ensureIdentity(REST와 동일).
+- DENIED 응답: isError + status DENIED + deny_reason(audit details에서
+  복원 — lookupDenyReason 재사용). 멱등 재전송도 거부 재현(S2 결정과 동일).
+- mcp.ts INSTRUCTIONS 갱신: 도구 7종 설명 + "READY/WAITING_ACK는 발송
+  성공 아님" + "요청 등록만 수행" 문구(PLAN §6.1 도구 설명 요건).
+- contracts: 레지스트리 4종 status active 전환(7/7 active).
+- 시험: mcp-tools.test.mjs 10건(SDK 클라이언트 실제 세션 흐름 —
+  tools/list 7종+annotation, 위임 2건 상대 검증, L0 게이트/스코핑/UUID
+  오류, L1 EXECUTED·L2 READY·L3 WAITING_ACK, 멱등 replay/conflict,
+  DENIED, read 전용 스코프 격리, 상태 조회+executed_at).
+  smoke: 도구 7종+annotation 8건 검사로 확장 — **35/35**.
+  게이트: typecheck 0, 단위 49/49, 통합 48/48(db9+auth9+delegation20+
+  mcp10), smoke 35/35.

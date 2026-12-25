@@ -66,7 +66,7 @@ const authOwner = makeAuthHook({
 
 async function createSession(clientIp: string): Promise<Session> {
   const mcpLogger = logger.child({ component: "mcp" });
-  const server = createMcpServer(store, mcpLogger);
+  const server = createMcpServer(store, pool, mcpLogger);
   let session: Session | undefined;
 
   const transport = new StreamableHTTPServerTransport({

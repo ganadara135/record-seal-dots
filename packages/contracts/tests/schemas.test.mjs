@@ -46,7 +46,7 @@ test("states: 행위 타입 3종 (PLAN §4.1, RS-D2 결정 항목 5)", () => {
   assert.equal(REQUEST_ACTION_TYPES.includes("list_test_contacts"), false);
 });
 
-test("MCP 레지스트리: 도구 7종 (active 3 + contract-only 4)", () => {
+test("MCP 레지스트리: 도구 7종 (RS-D2 S3부터 전부 active)", () => {
   const names = Object.keys(MCP_TOOL_CONTRACTS).sort();
   assert.deepEqual(names, [
     "rs_create_test_record",
@@ -60,7 +60,7 @@ test("MCP 레지스트리: 도구 7종 (active 3 + contract-only 4)", () => {
   const active = Object.values(MCP_TOOL_CONTRACTS).filter(
     (c) => c.status === "active"
   );
-  assert.equal(active.length, 3);
+  assert.equal(active.length, 7);
   for (const c of Object.values(MCP_TOOL_CONTRACTS)) {
     assert.ok(c.kind === "read" || c.kind === "write", `kind 이상: ${c.kind}`);
   }

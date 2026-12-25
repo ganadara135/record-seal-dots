@@ -33,8 +33,9 @@ import { sendError, zodMessage, type AgentRouteDeps } from "./respond.js";
 /**
  * DENIED 행의 거부 사유 복원 — audit details(request_denied payload)에서.
  * 멱등 재전송이 DENIED를 재현할 때 사용 (결정론: 동일 입력 → 동일 결과).
+ * MCP 도구(rs_request_action)에서도 재사용한다.
  */
-async function lookupDenyReason(pool: AgentRouteDeps["pool"], requestId: string): Promise<string | null> {
+export async function lookupDenyReason(pool: AgentRouteDeps["pool"], requestId: string): Promise<string | null> {
   const audit = new AuditRepo(pool);
   const events = await audit.listForRequest(requestId);
   for (const ev of events) {
@@ -75,7 +76,8 @@ export function statusMessage(
   }
 }
 
-function delegationSummary(row: DelegationRow) {
+/** 위임 행 → 계약 요약 매핑 (REST 라우트와 MCP 도구 공용 — 단일 원천). */
+export function delegationSummary(row: DelegationRow) {
   return {
     delegation_id: row.id,
     actions: row.action_set,

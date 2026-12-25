@@ -55,7 +55,7 @@ export const rsGetTestRecordOutputSchema = z.object({
   message: z.string().optional(),
 });
 
-/* ---------- D2 도구 (contract-only — PLAN.md §6.1) ---------- */
+/* ---------- D2 도구 (RS-D2 S3에서 등록 완료 — PLAN.md §6.1) ---------- */
 
 export const DelegationSummarySchema = z.object({
   delegation_id: z.string(),
@@ -119,7 +119,7 @@ export const rsGetRequestStatusOutputSchema = z.object({
 /* ---------- 레지스트리 (문서화·D2 등록 기준) ---------- */
 
 export interface McpToolContract {
-  /** 현재 등록 동작 중이면 "active", 계약만 고정이면 "contract-only"(D2 등록). */
+  /** 등록 동작 중이면 "active", 계약만 고정이면 "contract-only". */
   status: "active" | "contract-only";
   kind: "read" | "write";
   input: z.ZodTypeAny;
@@ -141,25 +141,25 @@ export const MCP_TOOL_CONTRACTS: Record<string, McpToolContract> = {
     output: rsGetTestRecordOutputSchema,
   },
   rs_get_scope: {
-    status: "contract-only",
+    status: "active",
     kind: "read",
     input: rsGetScopeInputSchema,
     output: rsGetScopeOutputSchema,
   },
   rs_list_test_contacts: {
-    status: "contract-only",
+    status: "active",
     kind: "read",
     input: rsListTestContactsInputSchema,
     output: rsListTestContactsOutputSchema,
   },
   rs_request_action: {
-    status: "contract-only",
+    status: "active",
     kind: "write",
     input: rsRequestActionInputSchema,
     output: rsRequestActionOutputSchema,
   },
   rs_get_request_status: {
-    status: "contract-only",
+    status: "active",
     kind: "read",
     input: rsGetRequestStatusInputSchema,
     output: rsGetRequestStatusOutputSchema,

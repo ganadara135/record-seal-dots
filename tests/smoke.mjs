@@ -156,9 +156,17 @@ async function main() {
   const toolsResult = await client.listTools();
   const toolNames = toolsResult.tools.map((t) => t.name).sort();
   check(
-    "도구 3종 노출",
+    "도구 7종 노출 (probe 3 + RS-D2 정책 4)",
     JSON.stringify(toolNames) ===
-      JSON.stringify(["rs_create_test_record", "rs_get_test_record", "rs_ping"]),
+      JSON.stringify([
+        "rs_create_test_record",
+        "rs_get_request_status",
+        "rs_get_scope",
+        "rs_get_test_record",
+        "rs_list_test_contacts",
+        "rs_ping",
+        "rs_request_action",
+      ]),
     JSON.stringify(toolNames)
   );
 
@@ -171,6 +179,23 @@ async function main() {
   check(
     "rs_get_test_record readOnlyHint",
     byName.rs_get_test_record?.annotations?.readOnlyHint === true
+  );
+  check("rs_get_scope readOnlyHint", byName.rs_get_scope?.annotations?.readOnlyHint === true);
+  check(
+    "rs_list_test_contacts readOnlyHint",
+    byName.rs_list_test_contacts?.annotations?.readOnlyHint === true
+  );
+  check(
+    "rs_request_action 쓰기 annotation",
+    byName.rs_request_action?.annotations?.readOnlyHint === false
+  );
+  check(
+    "rs_request_action idempotentHint",
+    byName.rs_request_action?.annotations?.idempotentHint === true
+  );
+  check(
+    "rs_get_request_status readOnlyHint",
+    byName.rs_get_request_status?.annotations?.readOnlyHint === true
   );
 
   console.log("\n[rs_ping]");

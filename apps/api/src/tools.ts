@@ -33,7 +33,7 @@ export interface ToolDeps {
   logger: Logger;
 }
 
-function textResult(payload: unknown, isError = false): CallToolResult {
+export function textResult(payload: unknown, isError = false): CallToolResult {
   const result: CallToolResult = {
     content: [{ type: "text", text: JSON.stringify(payload, null, 2) }],
   };
@@ -52,7 +52,7 @@ interface CallLogFields {
   durationMs: number;
 }
 
-async function logToolCall(store: RecordStore, logger: Logger, fields: CallLogFields): Promise<void> {
+export async function logToolCall(store: RecordStore, logger: Logger, fields: CallLogFields): Promise<void> {
   const durationMs = Math.round(fields.durationMs * 10) / 10;
   try {
     await store.logMcpCall({

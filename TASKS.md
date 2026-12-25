@@ -51,7 +51,7 @@
 | D2-1 | 세부 계획서 작성 + 사용자 검토(결정 항목 1~5) | [진행] | 2026-12-26 작성, 승인 대기 |
 | D2-2 | S1: contracts 확장(ActionType 3종) + core/policy.ts + 단위시험 | [완료] | 2026-12-26 — typecheck 0, 단위 49/49 (core 33: policy 20신규) |
 | D2-3 | S2: migration 003 + repositories + Owner API + **Agent REST(앞당김)** + 통합시험 | [완료] | 2026-12-26 — 통합 38/38 (delegation 20신규, 2회 연속 반복 실행 검증), 단위 49/49 |
-| D2-4 | S3: MCP 도구 4종 등록(rs_get_scope/rs_list_test_contacts/rs_request_action/rs_get_request_status) + tools/list 계약 검증 | [대기] | Agent REST·멱등 집행은 D2-3(S2)에서 완료 — 단계 재조정 기록은 PROGRESS 속기 18 |
+| D2-4 | S3: MCP 도구 4종 등록(rs_get_scope/rs_list_test_contacts/rs_request_action/rs_get_request_status) + tools/list 계약 검증 | [완료] | 2026-12-26 — 도구별 스코프 검사, 통합 48/48 (mcp-tools 10신규), smoke 35/35 |
 | D2-5 | S4: smoke flow 모드 + 전체 게이트 + TEST-REPORT-D2 | [대기] | 로컬 판정 기록 |
 
 ## 이관 메모 (RS-D0 → RS-D1)
