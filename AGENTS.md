@@ -14,7 +14,7 @@
 - 어떤 비밀(API 키, 토큰, 앱 비밀번호, OAuth 시크릿)도 코드·테스트·문서·로그·커밋 메시지·프롬프트에 넣지 않는다.
 - 실제 값이 필요한 경우 `.env`(Git 제외)에만 두고 `.env.example`에는 placeholder만 작성한다.
 - `CLOUDFLARE_TUNNEL_TOKEN` 등 터널 토큰도 동일하게 `.env`로만 관리한다.
-- 로그에는 세션 토큰 전문 대신 앞 8자리, 에러는 name+축약 message만 기록한다 (src/log.ts 규칙 유지).
+- 로그에는 세션 토큰 전문 대신 앞 8자리, 에러는 name+축약 message만 기록한다 (apps/api/src/log.ts 규칙 유지).
 
 ## 기능 범위
 

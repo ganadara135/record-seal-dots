@@ -44,7 +44,7 @@ ADR 수정(개정)을 먼저 기록한다.
    전체 기록 재작성이 방지된다고 주장하지 않는다"는 한계를 문서로 유지
    (PLAN.md §5.2).
 10. **로그 원칙**: 인증 값·비밀·토큰 전문 로그 금지, 세션 ID는 축약(8자리),
-    에러는 name+축약 message만(D0 src/log.ts 규칙을 core/contracts로 확장).
+    에러는 name+축약 message만(D0 apps/api/src/log.ts 규칙을 core/contracts로 확장).
 
 ## D1 산출물 매핑
 

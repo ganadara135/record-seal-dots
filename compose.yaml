@@ -1,9 +1,12 @@
-# RS-D0 Compose 스택
+# RS-D1 Compose 스택
 #
 # - 프로젝트명: rs-dots-poc (PLAN.md §3.2 — 기존 PoC와 분리된 독립 프로젝트명)
-# - mcp: D0 MCP probe 서버. 포트는 루프백(127.0.0.1)에만 바인딩한다.
+# - api: D1 API 서버 (HTTP + MCP Streamable HTTP). 포트는 루프백(127.0.0.1)에만 바인딩.
+#   (S1까지 DB는 sqlite 볼륨 유지 — S2에서 PostgreSQL로 전환, 계획서 §4 D1-3)
 # - cloudflared: 선택 프로필 "tunnel". CLOUDFLARE_TUNNEL_TOKEN 설정 시에만 사용.
 #   토큰은 .env 파일에만 두고 Git에 커밋하지 않는다.
+#   ⚠️ 서비스명 변경(mcp→api)으로 대시보드 public hostname의 service URL을
+#      http://api:8787로 갱신해야 한다 (S5 재기동 시, 사용자 작업).
 #
 # 기동:   docker compose -p rs-dots-poc up -d --build
 # 확인:   docker compose -p rs-dots-poc ps / logs --tail 100
@@ -12,12 +15,12 @@
 name: rs-dots-poc
 
 services:
-  mcp:
+  api:
     build:
       context: .
       dockerfile: Dockerfile
-    image: record-seal-dots-mcp:0.1.0
-    container_name: rs-dots-mcp
+    image: record-seal-dots-api:0.2.0
+    container_name: rs-dots-api
     restart: unless-stopped
     init: true
     environment:
@@ -50,23 +53,23 @@ services:
   # 사용법:
   #   1) .env에 CLOUDFLARE_TUNNEL_TOKEN=<Zero Trust 대시보드에서 발급>
   #   2) docker compose -p rs-dots-poc --profile tunnel up -d cloudflared
-  # 공개 호스트명/서비스 매핑은 Cloudflare 대시보드의 Tunnel public hostname에서
-  # mcp.sas-security.site → http://mcp:8787 로 설정한다.
-  # DNS 변경이 수반되므로 PLAN.md 제한 사항에 따라 사용자 확인 후 진행한다.
+  # public hostname (대시보드): mcp.sas-security.site → http://api:8787
+  #   (구 설정값 http://mcp:8787은 서비스명 변경으로 무효 — 갱신 필요, S5)
+  # auth.sas-security.site → http://keycloak:8080 (S3~S5에서 추가, 승인됨)
   cloudflared:
     image: cloudflare/cloudflared:latest
     profiles: ["tunnel"]
     restart: unless-stopped
     depends_on:
-      mcp:
+      api:
         condition: service_healthy
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
     command: ["tunnel", "--no-autoupdate", "run"]
 
-  # Quick Tunnel (trycloudflare.com) — DNS 변경 없이 D0 연결 시험용.
+  # Quick Tunnel (trycloudflare.com) — DNS 변경 없이 연결 시험용 폴백.
   # - Cloudflare 계정/토큰 불필요. URLs는 무작위로 생성되며 재시작하면 변경된다.
-  # - Cloudflare가 프로덕션용으로 부적절다고 표기하므로 단기 연결 확인 전용이다.
+  # - Cloudflare가 프로덕션 용도로 부적절다고 표기하므로 단기 연결 확인 전용이다.
   # - 기동 자체가 외부 공개이므로 사용자 확인 후 실행한다.
   # 사용: docker compose -p rs-dots-poc --profile quick up -d quicktunnel
   # URL 확인: docker compose -p rs-dots-poc logs quicktunnel
@@ -76,9 +79,9 @@ services:
     profiles: ["quick"]
     restart: unless-stopped
     depends_on:
-      mcp:
+      api:
         condition: service_healthy
-    command: ["tunnel", "--no-autoupdate", "--url", "http://mcp:8787"]
+    command: ["tunnel", "--no-autoupdate", "--url", "http://api:8787"]
 
 volumes:
   rs-dots-data:

@@ -78,7 +78,7 @@ curl.exe https://mcp.sas-security.site/healthz
 
 ```powershell
 docker compose -p rs-dots-poc logs --tail 100
-docker compose -p rs-dots-poc exec -T mcp node /app/tools/call-log.mjs
+docker compose -p rs-dots-poc exec -T api node /app/tools/call-log.mjs
 ```
 
 - `tools/call` 로그의 `record_id`가 ChatGPT가 말한 ID와 일치하는가

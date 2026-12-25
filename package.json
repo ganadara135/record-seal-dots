@@ -1,33 +1,27 @@
 {
   "name": "record-seal-dots",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Record Seal x ChatGPT Dots - RS-D0 minimal MCP probe server (Streamable HTTP)",
+  "description": "Record Seal x ChatGPT Dots monorepo — RS-D1 (apps/api, packages/contracts, packages/core)",
   "type": "module",
   "engines": {
     "node": ">=24"
   },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "dev": "tsx watch src/server.ts",
-    "start": "node dist/server.js",
-    "test": "npm run build && node --test tests/unit/",
+    "build": "npm run build -w @rs-dots/contracts && npm run build -w @rs-dots/core && npm run build -w @rs-dots/api",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "dev": "npm run dev -w @rs-dots/api",
+    "start": "node apps/api/dist/server.js",
+    "test": "npm run build && npm run test --workspaces --if-present",
     "smoke": "node tests/smoke.mjs"
   },
-  "dependencies": {
-    "@fastify/rate-limit": "^11.3.1",
-    "@modelcontextprotocol/sdk": "^1.32.3",
-    "fastify": "^5.12.10",
-    "zod": "^4.6.7"
-  },
   "devDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@types/node": "^24.10.1",
-    "tsx": "^4.23.16",
     "typescript": "^5.9.3"
-  },
-  "allowScripts": {
-    "better-sqlite3@13.2.0": true,
-    "esbuild@0.28.2": true
   }
 }

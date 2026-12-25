@@ -32,7 +32,7 @@
 | ID | 작업 | 상태 | 비고 |
 |---|---|---|---|
 | D1-1 | ADR 3종 + RS-D1 세부 계획서 작성 + 사용자 검토 | [완료] | 2026-12-25 전체 승인(결정 항목 1~5) |
-| D1-2 | 저장소 구조 재편(§8.1 monorepo, D0 코드 apps/api 이동) | [진행] | 이동 후 smoke/단위테스트 통과 필수 |
+| D1-2 | 저장소 구조 재편(§8.1 monorepo, D0 코드 apps/api 이동) | [완료] | 2026-12-25 게이트 통과: typecheck 0오류, unit 10/10, smoke 27/27 |
 | D1-3 | PostgreSQL 16 + migration(§5.1 스키마) | [대기] | D0 sqlite 제거, probes 테이블은 유지 결정(ADR-001) |
 | D1-4 | Keycloak dev realm + Agent/Owner 클라이언트 분리 + /mcp OAuth | [대기] | ADR-002 — auth.sas-security.site 터널 추가 필요(사용자 확인) |
 | D1-5 | 고정 fixture 시스템(서버 등록 메타데이터) | [대기] | 비민감 데이터만 |

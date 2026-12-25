@@ -1,0 +1,14 @@
+{
+  "name": "@rs-dots/core",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Record Seal 결정론적 정책/상태 코어 (순수 함수, I/O 없음) — D1-6에서 채움",
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

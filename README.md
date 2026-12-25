@@ -45,7 +45,7 @@ docker compose -p rs-dots-poc logs --tail 100
 npm ci
 npm run build
 $env:PORT="8788"; $env:DB_PATH="$env:TEMP\rs-d0-dev.db"
-node dist/server.js
+node apps/api/dist/server.js
 ```
 
 ## 테스트
@@ -79,7 +79,7 @@ npx -y @modelcontextprotocol/inspector --cli --transport http --server-url http:
 # 최근 MCP 호출 로그 (로컬)
 $env:DB_PATH="..."; node tools/call-log.mjs
 # 컨테이너에서
-docker compose -p rs-dots-poc exec -T mcp node /app/tools/call-log.mjs
+docker compose -p rs-dots-poc exec -T api node /app/tools/call-log.mjs
 
 # 재시작 전후 영속성 확인
 node tools/persist-check.mjs create            # record_id 출력
@@ -113,3 +113,6 @@ node tools/persist-check.mjs get <record_id>   # 조회
 | [AGENTS.md](AGENTS.md) | 저장소/실행 권한 경계 (AI 에이전트 규칙) |
 | [docs/D0-CLOUDFLARE-TUNNEL.md](docs/D0-CLOUDFLARE-TUNNEL.md) | 터널 설정 예시 |
 | [docs/D0-CHATGPT-PLUGIN-SETUP.md](docs/D0-CHATGPT-PLUGIN-SETUP.md) | Plugin 등록·시험 절차 |
+| [docs/TEST-REPORT-D0.md](docs/TEST-REPORT-D0.md) | RS-D0 연결 시험 보고서 — **PASS(경로 A)** |
+| [docs/ADR-001-SCOPE.md](docs/ADR-001-SCOPE.md) · [ADR-002-AUTH](docs/ADR-002-AUTH.md) · [ADR-003-ENFORCEMENT](docs/ADR-003-ENFORCEMENT.md) | RS-D1 설계 결정 (제안 — 검토 대기) |
+| [docs/RS-D1-Detailed-Plan-v1.0.md](docs/RS-D1-Detailed-Plan-v1.0.md) | RS-D1 세부 계획서 (제안 — 검토 대기) |

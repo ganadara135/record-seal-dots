@@ -261,3 +261,31 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
   생성 (5) ChatGPT 플러그인 재등록 + 봉봉 재시험.**
 - ADR-001/002/003, RS-D1-Detailed-Plan-v1.0 상태 → "승인"으로 변경, 계획서 §10 체크리스트 완료 처리.
 - **S1(D1-2 구조 재편) 착수** — 결과·게이트는 속기 8에 기록.
+
+### 2026-12-25 (속기 8) — S1 (D1-2 구조 재편) 완료 — 게이트 전체 통과
+
+- 모노레포 재편 (npm workspaces):
+  - `src/*` → `apps/api/src/*`, `tests/unit` → `apps/api/tests/unit` (git mv — 히스토리
+    rename 감지. 상대 import 깊이가 동일해 코드 수정 불필요)
+  - 신규 패키지: `@rs-dots/contracts`, `@rs-dots/core` (S1 스캐폴드 — 실제 구현은 D1-6)
+  - `tsconfig.base.json`(공유, declaration:true) + 패키지별 tsconfig(extends)
+  - 루트 package.json: workspaces + orchestration 스크립트(build 순서 contracts→core→api),
+    devDeps: sdk(smoke/persist-check용), typescript, @types/node
+  - SERVER_VERSION 0.1.0 → 0.2.0
+- Dockerfile: 워크스페이스 멀티스테이지 빌드(매니페스트 우선 복사 — 레이어 캐싱).
+  tools/는 빌드 컨텍스트에서 복사(첫 빌드에서 --from=build 오기로 실패 → 수정).
+- compose.yaml: 서비스 `mcp` → `api`, 컨테이너 `rs-dots-api`, 이미지
+  record-seal-dots-api:0.2.0, quicktunnel URL `http://api:8787`.
+  ⚠️ **대시보드 public hostname 값(`http://mcp:8787`)은 S5 터널 재기동 전
+  `http://api:8787`로 갱신 필요** (사용자 작업 — 터널 문서에 안내 추가됨).
+- 문서 갱신: README(경로·서비스명), AGENTS(log.ts 경로), 터널/플러그인 가이드(서비스명),
+  ADR-003(경로 참조). 과거 기록(PROGRESS 이전 항목, TEST-REPORT-D0)은 원본 유지.
+- **게이트 결과**:
+  - typecheck: 3개 패키지 0 오류
+  - 단위 테스트: 10/10 pass (workspaces 경유 `node --test`)
+  - Docker 빌드 성공, `rs-dots-api` healthy
+  - smoke: **27/27 pass** (신규 컨테이너)
+  - 볼륨 연속성: test_records 21건 보존(sqlite 볼륨 공유), D0~Dots 호출 로그 전수 확인
+- 다음 S2(D1-3 PostgreSQL) 진입 조건: **사용자의 .env 시크릿 생성**
+  (POSTGRES_PASSWORD, KC_BOOTSTRAP_ADMIN_PASSWORD, RS_OWNER_CLIENT_SECRET,
+  RS_TEST_CLIENT_SECRET — 계획서 §9-5, 사용자가 직접 관리, OpenCode 열람 안 함).

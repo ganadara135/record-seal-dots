@@ -1,0 +1,22 @@
+{
+  "name": "@rs-dots/api",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Record Seal D1 API 서버 (HTTP + MCP Streamable HTTP)",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "dev": "tsx watch src/server.ts",
+    "test": "node --test tests/unit/"
+  },
+  "dependencies": {
+    "@fastify/rate-limit": "^11.3.1",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "fastify": "^5.12.10",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.16"
+  }
+}

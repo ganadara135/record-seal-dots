@@ -11,7 +11,7 @@
 
 전제 조건:
 
-1. 로컬에 `rs-dots-mcp` 컨테이너가 running + healthy일 것:
+1. 로컬에 `rs-dots-api` 컨테이너가 running + healthy일 것 (RS-D1 S1까지 구 이름 `rs-dots-mcp`):
    ```powershell
    docker compose -p rs-dots-poc ps
    ```
@@ -112,11 +112,15 @@ docker compose -p rs-dots-poc logs -f cloudflared
 | Domain | `sas-security.site` (Cloudflare 계정에 zone이 있어야 선택 가능) |
 | Path | (비워 둠 — 전체 경로부터 매핑, `/mcp`·`/healthz` 모두 터널 경유) |
 | Type | HTTP |
-| URL | `http://mcp:8787` |
+| URL | `http://api:8787` |
+
+> **서비스명 변경 주의 (RS-D1 S1~, 2026-12-25)**: compose 서비스명이 `mcp` → `api`로
+> 변경되었다. 대시보드에 이미 `http://mcp:8787`로 설정된 public hostname이 있다면
+> **`http://api:8787`로 갱신**한 뒤 터널을 기동한다 (구 설정은 502/도달 불가).
 
 zone이 Cloudflare에 있으면 대시보드가 CNAME을 자동 생성한다.
-**zone이 다른 곳에 있으면 이 단계가 동작하지 않는다** — Gabia에 CNAME을 추가하는
-대신 DNS zone을 Cloudflare로 이전해야 한다(아래 §안정 도메인 결정 참고).
+(zone 이전이 필요한 경우의 일반 안내는 아래 §안정 도메인 결정 참고 —
+`sas-security.site`는 2026-12-25 Cloudflare 이전 완료.)
 
 ### 5) 외부 도달성 확인
 
@@ -138,7 +142,7 @@ tunnel: rs-d0
 credentials-file: /etc/cloudflared/rs-d0.json
 ingress:
   - hostname: mcp.sas-security.site
-    service: http://mcp:8787
+    service: http://api:8787
   - service: http_status:404
 ```
 
