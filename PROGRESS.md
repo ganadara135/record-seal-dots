@@ -643,3 +643,21 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
   smoke: 도구 7종+annotation 8건 검사로 확장 — **35/35**.
   게이트: typecheck 0, 단위 49/49, 통합 48/48(db9+auth9+delegation20+
   mcp10), smoke 35/35.
+
+### 2026-12-26 — RS-D2 S4 완료 + RS-D2 마감 (속기 20)
+
+- **smoke flow 모드**(13 checks 신설): 위임 등록→rs_get_scope→L0 수신처→
+  L1 EXECUTED→L2 READY→멱등 replay→L3 WAITING_ACK→DENIED 사유 코드→
+  상태 조회→철회→목록 제외. flow가 출력한 request_id로 독립 검증 수행.
+  수정 1건: flow 섹션이 client.close() 이후 실행되어 "Not connected" 크래시
+  → close 위치를 flow 뒤로 이동. **smoke 48/48**.
+- **tools/d2-verify.mjs**(신규, 읽기 전용): request_id별 ① action_hash
+  재계산 대조(스냅샷 7필드), ② audit prev_digest 체인+details digest 재계산,
+  ③ 요청 만료==위임 만료(D-9), ④ input_hash 형식. smoke flow L2/L3/DENY
+  3건 **VERIFY_OK**.
+- 최종 게이트: typecheck 0, 단위 49/49, 통합 48/48, smoke 48/48.
+- **docs/TEST-REPORT-D2.md 작성**: RS-T03/T07(부분)/T10/T11/T12(확장) PASS,
+  한계·이관 표(D3~D5), 관측 5건. **RS-D2 판정: 완료(로컬 게이트 PASS)** —
+  TASKS.md 갱신. dots 실측 미확인 상태 유지(PLAN §11.4 — 전체 실증 합격 아님).
+- 다음: RS-D3(Witness ACK, 진행 중 상태 전이, veto/철회, SMTP Executor
+  테스트 Double) — 사용자 착수 승인 대기.

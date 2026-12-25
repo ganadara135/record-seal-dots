@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 /**
- * RS-D1 smoke test.
+ * RS-D1/D2 smoke test.
  *
  * 두 모드:
  * - 인증 모드(전체 suite): RS_TEST_TOKEN_URL + RS_TEST_CLIENT_SECRET 설정 시.
  *   client_credentials로 머신 토큰을 발급받아 전체 검증을 수행한다(S3부터 /mcp는 OAuth 필수).
+ *   RS-D2 S4부터 [RS-D2 flow] 섹션 추가 — 위임 등록→요청 접수(L1/L2/L3)→멱등→
+ *   DENIED→상태 조회→철회 종단 검증(owner+agent 토큰).
  *   실행 예(compose 네트워크 내):
  *     docker compose -p rs-dots-poc run --rm --env-file .env \
  *       -v "<저장소 경로>:/work" -w /work \
@@ -19,6 +21,7 @@
  *   RS_TEST_SCOPE (기본 "rs.tools.read rs.tools.write")
  */
 
+import { randomUUID } from "node:crypto";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
@@ -65,7 +68,7 @@ async function callSafely(client, name, args) {
   }
 }
 
-async function fetchTestToken() {
+async function fetchTestToken(scopes = SCOPES) {
   const res = await fetch(TOKEN_URL, {
     method: "POST",
     // x-forwarded-proto: Keycloak이 xforwarded 모드에서 issuer scheme을 이 헤더로
@@ -78,7 +81,7 @@ async function fetchTestToken() {
       grant_type: "client_credentials",
       client_id: CLIENT_ID,
       client_secret: CLIENT_SECRET,
-      scope: SCOPES,
+      scope: scopes,
     }),
   });
   const body = await res.json().catch(() => ({}));
@@ -255,8 +258,6 @@ async function main() {
   const badUuid = await callSafely(client, "rs_get_test_record", { record_id: "abc" });
   check("잘못된 UUID 형식 거부", badUuid.isError === true || badUuid.__threw === true);
 
-  await client.close();
-
   console.log("\n[HTTP 세션 검증 (인증됨)]");
   const noSession = await fetch(MCP_URL, {
     method: "POST",
@@ -280,6 +281,131 @@ async function main() {
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
   });
   check("알 수 없는 세션 404", unknownSession.status === 404, `status=${unknownSession.status}`);
+
+  console.log("\n[RS-D2 flow — 위임 등록→요청 접수→상태 조회 종단]");
+  const ownerToken = await fetchTestToken("rs.owner");
+
+  async function restFlow(method, path, { token, body } = {}) {
+    const res = await fetch(`${ORIGIN}${path}`, {
+      method,
+      headers: {
+        ...(token === undefined ? {} : { authorization: `Bearer ${token}` }),
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const json = await res.json().catch(() => null);
+    return { status: res.status, json };
+  }
+
+  const intentRes = await restFlow("POST", "/api/owner/intents", {
+    token: ownerToken,
+    body: { description: "RS-D2 smoke flow 의도 (비민감)" },
+  });
+  check("owner intent 생성 201", intentRes.status === 201);
+
+  const connsRes = await restFlow("GET", "/api/owner/connections", { token: ownerToken });
+  const flowConnectionId = connsRes.json?.connections?.[0]?.connection_id;
+  check(
+    "owner 연결 조회 + connection_id 확보",
+    connsRes.status === 200 && typeof flowConnectionId === "string" && UUID_RE.test(flowConnectionId)
+  );
+
+  const delRes = await restFlow("POST", "/api/owner/delegations", {
+    token: ownerToken,
+    body: {
+      intent_id: intentRes.json?.intent_id,
+      connection_id: flowConnectionId,
+      allowed_actions: ["list_test_contacts", "create_draft", "send_test_email"],
+      allowed_recipient: "k.cod.hack@gmail.com",
+      valid_until_minutes: 30,
+      max_actions: 5,
+    },
+  });
+  check("위임 등록 201", delRes.status === 201);
+  const flowDelegationId = delRes.json?.delegation_id;
+
+  const scopeRes = payloadOf(await client.callTool({ name: "rs_get_scope", arguments: {} }));
+  check(
+    "rs_get_scope에 새 위임 포함",
+    scopeRes?.delegations?.some((d) => d.delegation_id === flowDelegationId) === true
+  );
+
+  const contactsRes = payloadOf(
+    await client.callTool({
+      name: "rs_list_test_contacts",
+      arguments: { delegation_id: flowDelegationId },
+    })
+  );
+  check("rs_list_test_contacts → 허용 수신처", contactsRes?.recipients?.[0] === "k.cod.hack@gmail.com");
+
+  const l1Res = payloadOf(
+    await client.callTool({
+      name: "rs_request_action",
+      arguments: {
+        delegation_id: flowDelegationId,
+        action_type: "create_draft",
+        recipient: "k.cod.hack@gmail.com",
+        fixture_id: "PUBLIC_FIXTURE_01",
+        idempotency_key: `RS-SMOKE-L1-${randomUUID()}`,
+      },
+    })
+  );
+  check("L1 초안 → EXECUTED", l1Res?.status === "EXECUTED" && l1Res?.level === "L1", JSON.stringify(l1Res));
+
+  const l2Args = {
+    delegation_id: flowDelegationId,
+    action_type: "send_test_email",
+    recipient: "k.cod.hack@gmail.com",
+    fixture_id: "PUBLIC_FIXTURE_01",
+    idempotency_key: `RS-SMOKE-L2-${randomUUID()}`,
+  };
+  const l2Res = payloadOf(await client.callTool({ name: "rs_request_action", arguments: l2Args }));
+  check("L2 → READY (발송 성공 아님)", l2Res?.status === "READY" && l2Res?.level === "L2", JSON.stringify(l2Res));
+
+  const l2Replay = payloadOf(await client.callTool({ name: "rs_request_action", arguments: l2Args }));
+  check("멱등 replay 동일 request_id", l2Replay?.request_id === l2Res?.request_id);
+
+  const l3Res = payloadOf(
+    await client.callTool({
+      name: "rs_request_action",
+      arguments: { ...l2Args, fixture_id: "RESTRICTED_FIXTURE_01", idempotency_key: `RS-SMOKE-L3-${randomUUID()}` },
+    })
+  );
+  check("L3 → WAITING_ACK", l3Res?.status === "WAITING_ACK" && l3Res?.level === "L3", JSON.stringify(l3Res));
+
+  const denyRes = await client.callTool({
+    name: "rs_request_action",
+    arguments: { ...l2Args, recipient: "nobody@example.com", idempotency_key: `RS-SMOKE-DENY-${randomUUID()}` },
+  });
+  check(
+    "DENIED isError + 사유 코드",
+    denyRes.isError === true && payloadOf(denyRes)?.deny_reason === "recipient_not_allowed",
+    JSON.stringify(payloadOf(denyRes))
+  );
+
+  const statusRes = payloadOf(
+    await client.callTool({
+      name: "rs_get_request_status",
+      arguments: { request_id: l2Res?.request_id },
+    })
+  );
+  check("상태 조회 READY + review_until null", statusRes?.status === "READY" && statusRes?.review_until === null);
+
+  const revokeRes = await restFlow("POST", `/api/owner/delegations/${flowDelegationId}/revoke`, {
+    token: ownerToken,
+  });
+  check("위임 철회 200", revokeRes.status === 200);
+  const scopeAfter = payloadOf(await client.callTool({ name: "rs_get_scope", arguments: {} }));
+  check(
+    "철회 위임 목록 제외",
+    scopeAfter?.delegations?.some((d) => d.delegation_id === flowDelegationId) === false
+  );
+
+  // 감사 체인 독립 검증 대상 (tools/d2-verify.mjs) — 식별자 출력
+  console.log(`  (flow id — d2-verify 대상: L2=${l2Res?.request_id} L3=${l3Res?.request_id} DENY=${payloadOf(denyRes)?.request_id})`);
+
+  await client.close();
 
   console.log(`\n결과: ${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);
