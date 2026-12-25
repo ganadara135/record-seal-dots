@@ -661,3 +661,24 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
   TASKS.md 갱신. dots 실측 미확인 상태 유지(PLAN §11.4 — 전체 실증 합격 아님).
 - 다음: RS-D3(Witness ACK, 진행 중 상태 전이, veto/철회, SMTP Executor
   테스트 Double) — 사용자 착수 승인 대기.
+
+### 2026-12-26 — RS-D3 계획서 승인 + S1 완료 (속기 21)
+
+- RS-D3 세부 계획서 v1.0 작성·사용자 승인(결정 항목 1~5 전체, 커밋 686acbd).
+- **S1 완료** — migration 004 + core 순수 함수 + 단위시험:
+  - migration 004: receipts(request_id PK, witness_id, action_hash, signed_at,
+    signature) + smtp_deliveries(request_id PK=단일 발송권, message_id UNIQUE,
+    result/transport_mode CHECK, error_category) — PLAN §5.1 그대로.
+    api 재기동으로 적용 확인(이미지 리빌드 필요 — restart만으론 구 이미지).
+  - core/witness.ts: WITNESS_ACK_DOMAIN("rs-witness-ack-v1"), receiptCanonical
+    (도메인+instance ID 분리 — ADR-003 불변식 5), verifyReceiptSignature
+    (Ed25519, 실패 false — 예외 미전파, RS-T09 실행 차단), computeReviewUntil
+    (min(ack+window, 요청 만료) — PLAN §4.3 step 5).
+  - core/message.ts: buildTestMessage(단일 to, CC/BCC/구조상 첨부 불가,
+    본문==fixture 원문), buildSubject(request_id 8자리), buildMessageId
+    (<uuid@record-seal.test>), serializeEml(.eml 캡처 — CRLF), 헤더 인젝션
+    (CRLF/제어문자) 거부.
+  - 단위시험: witness 13건(서명 위조 7면 — signature/action_hash/witness_id/
+    request_id/signed_at 변조·타 키 위조·잘못된 PEM, canonical 고정,
+    review window 4분면), message 6건(RS-T20 구조 규칙 + 인젝션).
+    **전체 68/68, typecheck 0**.
