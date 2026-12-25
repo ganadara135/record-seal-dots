@@ -377,3 +377,29 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
   - rs-agent redirect URI → S5 실측 후 등록
 - 다음 S4(D1-6): packages/contracts 실제 스키마(MCP 도구 4종+REST 계약), packages/core
   상태 머신(§5.2 1:1)/canonical JSON(RFC 8785)/digest, 단위 테스트.
+
+### 2026-12-25 (속기 11) — S4 (D1-6 contracts + 상태 머신 코어) 완료 — 게이트 전체 통과
+
+- **packages/contracts**(실제 스키마):
+  - states: 상태 12종(§5.2), 종단 7종, 보호 수준 L0~L3(§4.2), action_type(send_test_email),
+    fixture 분류, UUID 계약 — DB CHECK(001_init)와 동일 집합
+  - errors: 에러 봉투 `{error, message?, request_id?}` (내부 상세 포함 금지)
+  - mcp-tools: **도구 7종 계약 레지스트리** — active 3(probe, 현행 동작과 일치 검증) +
+    contract-only 4(rs_get_scope/rs_list_test_contacts/rs_request_action/rs_get_request_status,
+    §6.1 예시 페이로드 포함), kind(read/write) — D2 등록 시 annotation 기준
+  - rest: §6.2 agent/owner 경로 요청·응답 계약 (핸들러 구현은 D2/D4)
+- **packages/core**(순수 함수, I/O 없음):
+  - state-machine: §5.2 전이표 1:1 (Record<RequestStatus,...> — 12 상태 전체 열거를
+    컴파일 시 강제), nextStates/canTransition/assertTransition/isTerminal,
+    InvalidTransitionError
+  - canonical: RFC 8785(JCS) 방식 직렬화(결정 D-8) — 키 UTF-16 코드유닛 정렬, ES number
+    직렬화, 비유한 number/배열 undefined/Date/클래스 인스턴스 거부
+  - digest: sha256Hex/digestOf — **고정 벡터 박제**(canonical/digest 3건 + sha256 잘 알려진
+    벡터 2건), fixture digest 규칙(002 원문 규칙) 정합 테스트 포함
+- 시험: api 8 + contracts 7 + core 13 = **단위 28/28 pass**, typecheck/build 3패키지 0 오류.
+  런타임 무변경(api 불변, contracts 소비는 D2) — 스택 재기동 불필요, S3 게이트 결과 유지.
+- D2 이관: api의 contracts 실소비(도구 registration/검증), 위임 판정, idempotency 집행.
+  apps/api validation.ts의 UUID 패턴은 향후 contracts로 통합.
+- 다음 S5(D1-7 잔여, 사용자 실측): 터널 hostname 2번째(`auth.sas-security.site` →
+  `http://keycloak:8080`) 추가 + `mcp` hostname 값 `http://api:8787` 갱신(대시보드),
+  ChatGPT 플러그인 재등록(OAuth), 봉봉 재시험, I-6/I-8 실측, ADR-002 보강.

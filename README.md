@@ -79,7 +79,8 @@ node apps/api/dist/server.js   # 시작 시 migration 자동 실행
 ```powershell
 npm run typecheck     # tsc --noEmit (워크스페이스 전체)
 npm run build         # contracts → core → api
-npm test              # 단위 테스트 (apps/api/tests/unit)
+npm test              # 단위 테스트 — api 8 + contracts 7 + core 13 = 28건
+                      # (apps/api/tests/unit, packages/*/tests — 워크스페이스 일괄 실행)
 npm run smoke         # 호스트 실행 — 비인증 모드(부분 검사): healthz 공개 + /mcp 401 + metadata
                       # 전체 suite(30 checks)는 아래 "인증 모드"로 컨테이너 네트워크 안에서 실행
 ```

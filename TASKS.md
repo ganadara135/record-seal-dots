@@ -36,7 +36,7 @@
 | D1-3 | PostgreSQL 16 + migration(§5.1 스키마) | [완료] | 2026-12-25 — 통합 9/9, smoke 27/27, 재시작 영속성 확인 |
 | D1-4 | Keycloak dev realm + Agent/Owner 클라이언트 분리 + /mcp OAuth | [완료] | 2026-12-25 — 권한 차단 18/18, smoke 인증 30/30 (속기 10). auth 터널 hostname은 S5 |
 | D1-5 | 고정 fixture 시스템(서버 등록 메타데이터) | [완료] | 002_seed_fixtures migration 2종 + digest 검증(통합 9/9) |
-| D1-6 | API 계약(§6.2 REST + §6.1 MCP 읽기 도구) + contracts 패키지 | [대기] | zod 단일 원천 |
+| D1-6 | API 계약(§6.2 REST + §6.1 MCP 읽기 도구) + contracts 패키지 | [완료] | 2026-12-25 — 계약 7도구 레지스트리, 상태 머신(§5.2 1:1), canonical RFC 8785, digest 고정 벡터 — 단위 28/28 |
 | D1-7 | 로컬 기동 + 권한 차단 시험(RS-T12 preview) + 플러그인 재등록/봉봉 재시험 | [진행] | 권한 차단 18/18 완료(S3) — 잔여: 플러그인 재등록/봉봉 재시험(S5) |
 | RS-D2 | Intent Registry, 위임, L0~L3 정책 Core, idempotency | [대기] |
 | RS-D3 | Witness ACK, 상태 전이, veto/철회, Gmail SMTP Executor (테스트 Double 우선) | [대기] |
