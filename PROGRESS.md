@@ -463,3 +463,40 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
   보안 메모: 익명 DCR 활성은 chatgpt.com redirect 클라이언트의 제3자 등록을 허용 —
   PoC 기간 한정(비민감 fixture·단기 터널·Consent Required 유지), 종료 후
   자동 등록 클라이언트 삭제 + 설정 원복 + 터널 중단.
+
+### 2026-12-25 (속기 14) — ChatGPT DCR 연결 실패 근본원인 확정 + 수정 (계속)
+
+- 증상: reconnect → "This app does not provide a browser setup URL right now"
+  (브라우저 인증 화면 미개방).
+- 증거 체인(probe/시뮬레이션):
+  1. Keycloak 26.5: RFC 8414 + OIDC discovery 정상, authorization/registration
+     endpoint 정상, PKCE S256 ✓, authorization_response_iss_parameter_supported=true
+     (RFC 9207 → ChatGPT stable redirect `connector_platform_oauth_redirect` 사용 —
+     chatgpt.com trusted host로 커버됨).
+  2. DCR 시뮬레이션: chatgpt.com redirect + no scope → **201**, rs.tools.* scope →
+     **201**, realm defaults(email/profile/offline_access) → **201**,
+     **openid 포함 → 403 'Allowed Client Scopes'** ← 근본 원인.
+  3. OpenAI 공식 문서: AS discovery가 OIDC scopes를 advertise하면 ChatGPT가 기본
+     요청. Keycloak 공식 MCP 가이드: "Keycloak does not support ChatGPT's CIMD" →
+     **DCR이 유일한 등록 경로**.
+  4. CoDNA(Keycloak 26.8 현장 검증) 레시피와 일치: "openid among the allowed client
+     scopes, which every MCP client asks for and Keycloak refuses by default".
+- 수정 적용(bootstrap.mjs 멱등 확장, 실행 완료):
+  a. `openid` client scope 생성 — 정책 허용 목록 등록용(빈 스코프, mapper 없음)
+  b. rs.tools.read/write/owner client scope에 audience mapper(rs-api) — **DCR로
+     생성되는 클라이언트의 토큰 aud=rs-api 보장**(api 검증 요건). provider id는
+     `oidc-audience-mapper` — 26.5에 scope 전용 provider 없음(`oidc-audience-scope-mapper`
+     404 — 실측 확인 후 정정).
+  c. discovery advertisement 축소 — include.in.openid.provider.metadata=false
+     (roles/web-origins/organization/service_account/basic/acr/address/phone/
+     microprofile-jwt). **26.5에서 효과 확인**: scopes_supported가
+     [openid, profile, email, offline_access, rs.tools.read, rs.tools.write,
+     rs.owner] 최소 집합으로 축소됨 (service_account 요청 차단 — CoDNA 검증 이유).
+- 회귀: 통합시험 18/18 통과(audience mapper가 rs-test-client 토큰 흐름 무영향).
+- resource parameter(RFC 8707): Keycloak resource-indicators 실험 기능 **off 유지** —
+  on이면 미설정 리소스에 invalid_target 거부 위험. off면 resource 무시 →
+  aud는 audience mapper(rs-api)에서 결정 → api 검증과 일치.
+- 잔여(사용자 콘솔 1단계): Allowed Client Scopes 허용 목록에 **openid** 추가
+  (client scope는 이미 생성됨 — 선택 가능 상태).
+- 정리 대상: 시뮬레이션 등록 클라이언트 3종("ChatGPT Connector Sim",
+  "ChatGPT Connector Sim 2", "ChatGPT Connector Sim Defaults") 삭제.

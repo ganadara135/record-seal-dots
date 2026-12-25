@@ -12,6 +12,14 @@
  *     - rs-test-client: confidential + service account (권한 차단 통합시험 머신 토큰)
  *  5. 클라이언트 시크릿 주입 — 환경 변수에서 읽어서 사용, 절대 출력하지 않음
  *  6. audience mapper(rs-api) 부여, rs-test-client 스코프 배정(default: tools, optional: owner)
+ *  7. MCP 커넥터(DCR) 호환 (S5 실측 + CoDNA/Keycloak 공식 문서 검증 방식):
+ *     - "openid" client scope 생성 (MCP 클라이언트가 DCR scope 필드에 openid를
+ *       포함 요청하나 Keycloak은 기본 거부 — Allowed Client Scopes 허용 목록용)
+ *     - rs.tools.read/write/owner client scope에 audience mapper(rs-api) 부여
+ *       (DCR로 생성된 클라이언트는 rs-agent가 아니라 새 클라이언트이므로,
+ *        토큰 aud=rs-api 는 스코프 mapper에서 나와야 api 검증 통과)
+ *     - discovery 광고 축소(include.in.openid.provider.metadata=false) —
+ *       service_account 등 익명 등록 불가 스코프 요청 차단 (best-effort)
  *
  * 실행: compose one-shot 서비스(kc-bootstrap) — keycloak healthcheck 이후.
  * 실패 시: ROPC(admin-cli) 비활성 환경이면 kcadm.sh 폴백 필요 — PROGRESS 기록 참조.
@@ -26,6 +34,28 @@ const OWNER_SECRET = process.env.RS_OWNER_CLIENT_SECRET;
 const TEST_SECRET = process.env.RS_TEST_CLIENT_SECRET;
 const REALM = "rs-d0";
 const AUDIENCE = "rs-api";
+
+/** MCP 클라이언트 DCR 호환용 (ChatGPT/Claude/Codex가 scope 필드에 포함 요청). */
+const OPENID_SCOPE = "openid";
+
+/**
+ * discovery advertisement 축소 목록 — CoDNA 검증: 클라이언트가 advertised 스코프를
+ * 일괄 요청하는 경우 익명 등록이 거부하는 service_account 등이 sign-in을 막는다.
+ * include.in.openid.provider.metadata — Keycloak 26.8 문서화; 26.5에서는
+ * best-effort 시도(무영향/실패 가능 — warn 로그만).
+ */
+const DISCOVERY_HIDE_SCOPES = [
+  "roles",
+  "web-origins",
+  "organization",
+  "service_account",
+  "acr",
+  "address",
+  "phone",
+  "basic",
+  "microprofile-jwt",
+  "acl",
+];
 
 const scopeIds = new Map();
 
@@ -103,6 +133,120 @@ async function ensureScopes() {
     }
     scopeIds.set(name, idFromLocation(cr.headers.get("location")));
     console.log(`client-scope ${name} created`);
+  }
+}
+
+/**
+ * "openid" client scope 생성 (best-effort).
+ * Keycloak은 openid를 client scope로 등록하지 않음(프로토콜 스코프) — DCR scope 필드의
+ * openid를 Allowed Client Scopes 허용 목록에 올리려면 동일 이름의 client scope가
+ * 필요함 (CoDNA/BaSyx 검증 방식). 생성 성공 후에도 관리 콘솔에서 정책 허용 목록에
+ * 추가하는 사용자 단계가 남음.
+ */
+async function ensureOpenidScope() {
+  const list = await getJson(`/admin/realms/${REALM}/client-scopes`);
+  const existing = (list.json ?? []).find((s) => s.name === OPENID_SCOPE);
+  if (existing !== undefined) {
+    scopeIds.set(OPENID_SCOPE, existing.id);
+    console.log(`client-scope ${OPENID_SCOPE} exists`);
+    return;
+  }
+  const cr = await call("POST", `/admin/realms/${REALM}/client-scopes`, {
+    name: OPENID_SCOPE,
+    protocol: "openid-connect",
+    description: "MCP client DCR compatibility (openid scope allowlist entry)",
+    attributes: {
+      "include.in.token.scope": "true",
+      "display.on.consent.screen": "false",
+    },
+  });
+  if (!cr.ok) {
+    console.warn(
+      `client-scope ${OPENID_SCOPE} 생성 실패 (${cr.status}): ${(await cr.text()).slice(0, 200)} — 수동 처리 필요`
+    );
+    return;
+  }
+  scopeIds.set(OPENID_SCOPE, idFromLocation(cr.headers.get("location")));
+  console.log(`client-scope ${OPENID_SCOPE} created`);
+}
+
+/**
+ * client scope 단위 audience mapper — DCR 등록 클라이언트의 토큰 aud=rs-api 보장.
+ * (ChatGPT는 resource metadata의 rs.tools.* 스코프를 요청하므로 이 스코프들에
+ *  mapper가 있으면 새 클라이언트 토큰에도 aud가 포함된다.)
+ */
+async function ensureScopeAudienceMapper(scopeName) {
+  const scopeId = scopeIds.get(scopeName);
+  if (scopeId === undefined) {
+    console.warn(`scope id 미확인 — mapper skip: ${scopeName}`);
+    return;
+  }
+  const cur = await getJson(`/admin/realms/${REALM}/client-scopes/${scopeId}`);
+  if (cur.json === undefined) {
+    console.warn(`client-scope 조회 실패 — mapper skip: ${scopeName} (${cur.status})`);
+    return;
+  }
+  const mapperName = `${scopeName}-aud`;
+  const mappers = cur.json.protocolMappers ?? [];
+  const has = mappers.some(
+    (m) =>
+      m.name === mapperName ||
+      (m.protocolMapper === "oidc-audience-mapper" &&
+        m.config !== undefined &&
+        m.config["included.client.audience"] === AUDIENCE)
+  );
+  if (has) {
+    return;
+  }
+  // provider id는 "oidc-audience-mapper" — client scope에서도 동일 provider 사용
+  // (26.5에 별도 scope용 audience mapper provider 없음 — 실측 확인).
+  const mr = await call(
+    "POST",
+    `/admin/realms/${REALM}/client-scopes/${scopeId}/protocol-mappers/models`,
+    {
+      name: mapperName,
+      protocol: "openid-connect",
+      protocolMapper: "oidc-audience-mapper",
+      config: {
+        "included.client.audience": AUDIENCE,
+        "access.token.claim": "true",
+        "id.token.claim": "false",
+        "userinfo.token.claim": "false",
+      },
+    }
+  );
+  if (!mr.ok) {
+    console.warn(
+      `scope audience mapper 실패 ${scopeName} (${mr.status}): ${(await mr.text()).slice(0, 200)}`
+    );
+    return;
+  }
+  console.log(`scope audience mapper added: ${scopeName} → ${AUDIENCE}`);
+}
+
+/** discovery advertisement 축소 (best-effort — 실패는 warn만). */
+async function hideScopesFromDiscovery() {
+  const list = await getJson(`/admin/realms/${REALM}/client-scopes`);
+  for (const s of list.json ?? []) {
+    if (!DISCOVERY_HIDE_SCOPES.includes(s.name)) {
+      continue;
+    }
+    if (s.attributes?.["include.in.openid.provider.metadata"] === "false") {
+      continue;
+    }
+    const rep = {
+      ...s,
+      attributes: {
+        ...(s.attributes ?? {}),
+        "include.in.openid.provider.metadata": "false",
+      },
+    };
+    const ur = await call("PUT", `/admin/realms/${REALM}/client-scopes/${s.id}`, rep);
+    if (!ur.ok) {
+      console.warn(`discovery hide 실패 ${s.name} (${ur.status})`);
+    } else {
+      console.log(`discovery hidden: ${s.name}`);
+    }
   }
 }
 
@@ -262,6 +406,14 @@ async function main() {
 
   // 3. client scopes
   await ensureScopes();
+
+  // 3b. MCP 커넥터(DCR) 호환 설정 — openid scope, scope 단위 audience mapper,
+  //     discovery advertisement 축소 (S5 실측 진단 + CoDNA/Keycloak 문서 검증 방식)
+  await ensureOpenidScope();
+  for (const name of ["rs.tools.read", "rs.tools.write", "rs.owner"]) {
+    await ensureScopeAudienceMapper(name);
+  }
+  await hideScopesFromDiscovery();
 
   // 4~6. clients + mapper + scope 배정
   const rsAgentUuid = await upsertClient(
