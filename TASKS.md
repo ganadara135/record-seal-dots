@@ -25,7 +25,19 @@
 
 | ID | 내용 | 상태 |
 |---|---|---|
-| RS-D1 | 독립 Repo 정리, Compose/DB/인증 역할, 고정 fixture, API 계약, OAuth 도입 | [대기] — RS-D0 PASS로 착수 승인 대기 |
+| RS-D1 | 독립 Repo 정리, Compose/DB/인증 역할, 고정 fixture, API 계약, OAuth 도입 | [진행] — 2026-12-25 착수 (사용자 승인) |
+
+### RS-D1 세부 작업
+
+| ID | 작업 | 상태 | 비고 |
+|---|---|---|---|
+| D1-1 | ADR 3종 작성(scope/auth/enforcement) + 사용자 검토 | [검토 대기] | docs/ADR-00{1,2,3} — 제안 상태 |
+| D1-2 | 저장소 구조 재편(§8.1 monorepo, D0 코드 apps/api 이동) | [대기] | 이동 후 smoke/단위테스트 통과 필수 |
+| D1-3 | PostgreSQL 16 + migration(§5.1 스키마) | [대기] | D0 sqlite 제거, probes 테이블은 유지 결정(ADR-001) |
+| D1-4 | Keycloak dev realm + Agent/Owner 클라이언트 분리 + /mcp OAuth | [대기] | ADR-002 — auth.sas-security.site 터널 추가 필요(사용자 확인) |
+| D1-5 | 고정 fixture 시스템(서버 등록 메타데이터) | [대기] | 비민감 데이터만 |
+| D1-6 | API 계약(§6.2 REST + §6.1 MCP 읽기 도구) + contracts 패키지 | [대기] | zod 단일 원천 |
+| D1-7 | 로컬 기동 + 권한 차단 시험(RS-T12 preview) + 플러그인 재등록/봉봉 재시험 | [대기] | D1 완료 조건 |
 | RS-D2 | Intent Registry, 위임, L0~L3 정책 Core, idempotency | [대기] |
 | RS-D3 | Witness ACK, 상태 전이, veto/철회, Gmail SMTP Executor (테스트 Double 우선) | [대기] |
 | RS-D4 | Owner/Agent Portal, MCP 도구 완성 | [대기] |

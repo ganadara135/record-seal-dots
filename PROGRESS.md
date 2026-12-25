@@ -122,7 +122,7 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
     이전 시 기존 `demo` 레코드 보호 주의사항 포함.
   - `docs/TEST-REPORT-D0.md` 신규 작성(시험 기록 템플릿).
 - 추가 확인(2026-12-24, Cloudflare 공식 문서 + API 실측): 옵션 C(서브도메인만
-  NS 위임)는 **Enterprise 전용**이다. 비(非)Enterprise 플랜에서 서브도메인을 별도
+  NS 위임)는 **Enterprise 전용**이다. Enterprise 이외 플랜에서 서브도메인을 별도
   zone으로 추가하면 오류 1116("root domain만 제공")이 발생한다. 문서에서 옵션 C를
   사용 불가로 정정하고, 실행 경로 = 옵션 0(quick) / 옵션 A_full(zone 전체 이전)만
   남겼다.
@@ -219,3 +219,22 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
   - ChatGPT에서 `Record Seal D0 (test)` 플러그인 삭제
   - (선택) Cloudflare DNS `mcp` CNAME — RS-D1 터널 재사용 계획이면 유지, 아니면 제거
   - `.env` 터널 토큰: RS-D1까지 보관, 프로젝트 종료 시 폐기 (PLAN.md §12)
+
+### 2026-12-25 (속기 5) — RS-D1 착수: ADR 3종 제안 (사용자 검토 대기)
+
+- 사용자 지시("커밋하고 다음 작업 진행")에 따라 RS-D1 착수.
+- PLAN.md §8.3 절차에 따라 구현 전에 ADR 작성·사용자 검토:
+  - `docs/ADR-001-SCOPE.md`: D1 범위 고정 — monorepo 재편(§8.1), PostgreSQL 16 +
+    migration(§5.1 스키마), OAuth(/mcp 인증 필수화), fixture 시스템, API 계약.
+    제외: 정책 Core(D2), Witness/SMTP(D3), Portal(D4), 실발송(D5), 체인(후속).
+    D0 probe 도구 3종은 유지(연결 재시험용), no-auth 공개 패턴 폐기.
+  - `docs/ADR-002-AUTH.md`: **Keycloak dev realm 권장** — Agent(rs-agent,
+    code+PKCE)/Owner(rs-owner) 클라이언트·audience·scope 분리, 터널
+    public hostname 2개(mcp, auth), MCP OAuth 2.1(SDK protection).
+    미해결: ChatGPT 커넥터 OAuth 세부(callback 형식, 동적 registration)는
+    D1 실측 후 보강.
+  - `docs/ADR-003-ENFORCEMENT.md`: 불변식 10개 고정 — 결정론적 Core, 노출 범위,
+    소유권 격리, 멱등성, JCS+SHA-256 digest 바인딩, fixture 불변, 잠금 순서,
+    상태 머신 1:1, 감사 한계 문서화, 로그 원칙.
+- TASKS.md에 RS-D1 세부 분해(D1-1~D1-7) 추가.
+- **다음: 사용자 ADR 검토 → 승인 시 D1-2(구조 재편)부터 구현.**

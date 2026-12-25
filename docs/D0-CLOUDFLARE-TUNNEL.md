@@ -172,7 +172,7 @@ DNS 변경이 수반되므로 PLAN.md 제한에 따라 **사용자 확인 후** 
 
 - 2026-12-24 공식 문서·API 실측 확인: 서브도메인(`mcp.sas-security.site`)을
   **별도 zone으로 추가하는 것은 Enterprise 계정 전용**이다.
-- 비(非)Enterprise 플랜에서 시도하면 오류 **1116** 발생:
+- Enterprise 이외 플랜에서 시도하면 오류 **1116** 발생:
   "Please ensure you are providing the root domain and not any subdomains"
 - 공식 근거: <https://developers.cloudflare.com/dns/zone-setups/subdomain-setup/setup/>
   ("Subdomain setup is only available for Enterprise accounts")
