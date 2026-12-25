@@ -5,11 +5,17 @@
  *   node tools/persist-check.mjs create          → 테스트 기록 생성 후 record_id 출력
  *   node tools/persist-check.mjs get <record_id> → 해당 record_id 조회
  *
- * 컨테이너에서:
- *   docker compose -p rs-dots-poc exec mcp node /app/tools/persist-check.mjs create
- *   docker compose -p rs-dots-poc exec mcp node /app/tools/persist-check.mjs get <record_id>
+ * S3부터 /mcp는 OAuth 필수 — compose 네트워크 안에서 실행한다:
+ *   docker compose -p rs-dots-poc run --rm -v "<저장소 경로>:/work" -w /work \
+ *     -e MCP_BASE_URL=http://api:8787/mcp \
+ *     -e RS_TEST_TOKEN_URL=http://keycloak:8080/realms/rs-d0/protocol/openid-connect/token \
+ *     api node /work/tools/persist-check.mjs create
  *
- * 환경 변수 MCP_BASE_URL (기본 http://127.0.0.1:8787/mcp)
+ * 환경 변수:
+ *   MCP_BASE_URL (기본 http://127.0.0.1:8787/mcp)
+ *   RS_TEST_TOKEN_URL / RS_TEST_CLIENT_ID(기본 rs-test-client) /
+ *   RS_TEST_CLIENT_SECRET / RS_TEST_SCOPE(기본 "rs.tools.read rs.tools.write")
+ *   — 토큰 환경 변수가 없으면 비인증으로 시도하고 401을 받는다(S3 이후 예상 동작).
  */
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -18,8 +24,33 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 const MCP_URL = new URL(process.env.MCP_BASE_URL ?? "http://127.0.0.1:8787/mcp");
 const [mode, recordId] = process.argv.slice(2);
 
-const client = new Client({ name: "rs-persist-check", version: "0.1.0" });
-await client.connect(new StreamableHTTPClientTransport(MCP_URL));
+const TOKEN_URL = process.env.RS_TEST_TOKEN_URL ?? "";
+const CLIENT_ID = process.env.RS_TEST_CLIENT_ID ?? "rs-test-client";
+const CLIENT_SECRET = process.env.RS_TEST_CLIENT_SECRET ?? "";
+const SCOPES = process.env.RS_TEST_SCOPE ?? "rs.tools.read rs.tools.write";
+
+const requestInit = {};
+if (TOKEN_URL !== "" && CLIENT_SECRET !== "") {
+  const res = await fetch(TOKEN_URL, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "client_credentials",
+      client_id: CLIENT_ID,
+      client_secret: CLIENT_SECRET,
+      scope: SCOPES,
+    }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || typeof body.access_token !== "string") {
+    console.error(`토큰 발급 실패 (${res.status}): ${JSON.stringify(body).slice(0, 200)}`);
+    process.exit(2);
+  }
+  requestInit.headers = { authorization: `Bearer ${body.access_token}` };
+}
+
+const client = new Client({ name: "rs-persist-check", version: "0.2.0" });
+await client.connect(new StreamableHTTPClientTransport(MCP_URL, { requestInit }));
 
 try {
   if (mode === "create") {

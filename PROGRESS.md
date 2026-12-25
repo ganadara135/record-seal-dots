@@ -327,3 +327,53 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
 - S3 사전 조건(사용자): `.env`에 `KC_BOOTSTRAP_ADMIN_PASSWORD`,
   `RS_OWNER_CLIENT_SECRET`, `RS_TEST_CLIENT_SECRET` 추가 (S3 게이트 시험에만 필요 —
   코드 작업은 즉시 가능).
+
+### 2026-12-25 (속기 10) — S3 (D1-4 Keycloak + OAuth) 완료 — 게이트 전체 통과
+
+- 사용자가 `.env`에 시크릿 3종 추가(KC_BOOTSTRAP_ADMIN_PASSWORD, RS_OWNER_CLIENT_SECRET,
+  RS_TEST_CLIENT_SECRET — OpenCode 열람하지 않음).
+- 구현:
+  - **Keycloak 26.5**(quay.io, 이미지 태그 고정 — 실측 26.5.7) production 모드,
+    `KC_HOSTNAME_STRICT=false`(S3 내부 전용 issuer `http://keycloak:8080/realms/rs-d0`).
+    S5에서 `KC_HOSTNAME=auth.sas-security.site` + `KC_PROXY_HEADERS=xforwarded` +
+    공개 issuer로 전환(계획서 §8-2 / M-1 실측).
+  - `db/keycloak/bootstrap-db.mjs`(one-shot: keycloakdb 생성 — 결정 D-5),
+    `rs-d0-realm.json` + `bootstrap.mjs`(idempotent): realm, client scopes
+    (rs.tools.read/rs.tools.write/rs.owner), 클라이언트 rs-agent(public+PKCE S256,
+    redirect URI는 S5 실측 후 등록)/rs-owner(confidential)/rs-test-client(service account,
+    **scope 요청 기반 발급** — default 스코프 제거 동기화 포함), audience mapper(rs-api).
+  - `apps/api/src/auth/verifier.ts`(jose: JWKS/issuer/audience/alg allowlist/scope any-of),
+    `middleware.ts`(Fastify preHandler → `req.raw.auth` 주입 — SDK transport 지원 확인됨,
+    401+WWW-Authenticate / 403 insufficient_scope, 토큰 원문 로그 금지).
+  - `apps/api/src/routes/stubs.ts`: `/api/agent/*`(tools 스코프), `/api/owner/*`(owner 스코프)
+    계약 스터브 — 스코프 가드 + 501(구현은 D2/D4).
+  - config: `KEYCLOAK_ISSUER` 필수, `RS_API_AUDIENCE`(기본 rs-api), `RS_PUBLIC_BASE_URL`.
+  - `/.well-known/oauth-protected-resource` 메타데이터 라우트(공개).
+  - smoke.mjs: 인증 모드 신설(client_credentials — 전체 30 checks) / 호스트 비인증 모드(6 checks).
+    tools/persist-check.mjs: 토큰 지원.
+  - compose: keycloak/db-bootstrap/kc-bootstrap 서비스 + api env/depends_on 배선
+    (api는 kc-bootstrap 완료 후에만 기동 — fail-fast).
+- 구현 중 수정(기록):
+  1. Keycloak production 모드는 hostname 필수 → `KC_HOSTNAME_STRICT=false`(S3 내부 구성).
+  2. 헬스 엔드포인트는 관리 인터페이스(**9000**)의 `/health/ready` + 이미지에 curl 없음 →
+     bash `/dev/tcp` 기반 healthcheck.
+  3. realm JSON 유효하지 않은 필드(`loginWithAllowed`) → Jackson 400 → 제거.
+  4. audience mapper 멱등성(config 형태 불일치로 재실행 시 409) → 이름 검사 + 409 허용.
+  5. **Keycloak default client scope는 토큰에 항상 포함** → owner 전용 토큰 격리 실패(I-3) →
+     rs-test-client를 default 없음 + 요청 기반 발급으로 변경, bootstrap에 default 제거 동기화 추가.
+- 게이트 결과:
+  - typecheck 0 오류, 단위 **8/8**(config: KEYCLOAK_ISSUER 필수화 테스트 추가)
+  - 통합 **18/18** — 권한 차단 I-1~I-9 전부 통과: 비인증 401+WWW-Authenticate, tool 토큰
+    initialize 200+세션 헤더, owner 토큰→/mcp 403, tool→owner API 403, 스터브 501,
+    변조 토큰 401, 공개 라우트(healthz/metadata) 200
+  - 호스트 smoke(비인증 모드) **6/6**: healthz 공개, `/mcp` 401, metadata 200
+  - smoke 인증 모드 **30/30**(네트워크 내 client_credentials 토큰 — MCP 전체 suite)
+  - 재시작 영속성: record `188b6faf-4866-4356-a5f5-7ae717b6fc72` — api 재시작 후 조회 성공
+  - call-log: 인증 호출 기록 확인(세션 축약, 토큰 원문 없음)
+  - 스택: api/keycloak/postgres 모두 healthy
+- S4/S5 이관:
+  - I-6(만료 토큰)·I-8(audience 불일치) → S5 실측 항목(auth.test.mjs에 이관 기록)
+  - ChatGPT 커넥터 OAuth 세부(callback 형식, 동적 registration 지원 여부) → S5 실측 → ADR-002 보강
+  - rs-agent redirect URI → S5 실측 후 등록
+- 다음 S4(D1-6): packages/contracts 실제 스키마(MCP 도구 4종+REST 계약), packages/core
+  상태 머신(§5.2 1:1)/canonical JSON(RFC 8785)/digest, 단위 테스트.

@@ -15,10 +15,13 @@ import Fastify from "fastify";
 import rateLimit from "@fastify/rate-limit";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { makeAuthHook } from "./auth/middleware.js";
+import { JwtTokenVerifier } from "./auth/verifier.js";
 import { loadConfig, SERVER_NAME, SERVER_VERSION } from "./config.js";
 import { createPool, RecordStore, runMigrations } from "./db/index.js";
 import { createLogger, safeErrorText, shortId } from "./log.js";
 import { createMcpServer } from "./mcp.js";
+import { registerStubRoutes } from "./routes/stubs.js";
 
 interface Session {
   transport: StreamableHTTPServerTransport;
@@ -31,6 +34,34 @@ const logger = createLogger({ service: SERVER_NAME, version: SERVER_VERSION });
 const pool = createPool(config.databaseUrl);
 const store = new RecordStore(pool);
 const sessions = new Map<string, Session>();
+
+// OAuth 리소스 서버 (ADR-002/ADR-003 불변식 2 — /mcp와 agent/owner 경로는 스코프 가드 필수)
+const verifier = new JwtTokenVerifier({
+  issuer: config.keycloakIssuer,
+  jwksUrl: config.jwksUrl,
+  audience: config.rsApiAudience,
+});
+const resourceMetadataUrl = `${config.rsPublicBaseUrl}/.well-known/oauth-protected-resource`;
+const authMcp = makeAuthHook({
+  verifier,
+  requiredScopes: ["rs.tools.read", "rs.tools.write"],
+  resourceMetadataUrl,
+});
+const authAgentRead = makeAuthHook({
+  verifier,
+  requiredScopes: ["rs.tools.read"],
+  resourceMetadataUrl,
+});
+const authAgentWrite = makeAuthHook({
+  verifier,
+  requiredScopes: ["rs.tools.write"],
+  resourceMetadataUrl,
+});
+const authOwner = makeAuthHook({
+  verifier,
+  requiredScopes: ["rs.owner"],
+  resourceMetadataUrl,
+});
 
 async function createSession(clientIp: string): Promise<Session> {
   const mcpLogger = logger.child({ component: "mcp" });
@@ -164,7 +195,22 @@ async function main(): Promise<void> {
     }
   );
 
-  app.post("/mcp", async (req, reply) => {
+  // OAuth Protected Resource Metadata (공개) — 401 WWW-Authenticate가 참조하는 문서
+  app.get("/.well-known/oauth-protected-resource", async () => ({
+    resource: config.rsPublicBaseUrl,
+    authorization_servers: [config.keycloakIssuer],
+    scopes_supported: ["rs.tools.read", "rs.tools.write", "rs.owner"],
+    bearer_methods_supported: ["header"],
+  }));
+
+  // API 계약 스터브 (역할/스코프 가드 + 501) — D1 범위, 구현은 D2(agent)/D4(owner)
+  registerStubRoutes(app, {
+    agentRead: authAgentRead,
+    agentWrite: authAgentWrite,
+    owner: authOwner,
+  });
+
+  app.post("/mcp", { preHandler: authMcp }, async (req, reply) => {
     const ip = req.ip;
     const sessionId = headerString(req.headers["mcp-session-id"]);
     const methods = bodyMethods(req.body);
@@ -231,7 +277,7 @@ async function main(): Promise<void> {
     });
   });
 
-  app.get("/mcp", async (req, reply) => {
+  app.get("/mcp", { preHandler: authMcp }, async (req, reply) => {
     const sessionId = headerString(req.headers["mcp-session-id"]);
     const session =
       sessionId !== undefined && sessionId !== "" ? sessions.get(sessionId) : undefined;
@@ -262,7 +308,7 @@ async function main(): Promise<void> {
     }
   });
 
-  app.delete("/mcp", async (req, reply) => {
+  app.delete("/mcp", { preHandler: authMcp }, async (req, reply) => {
     const sessionId = headerString(req.headers["mcp-session-id"]);
     const session =
       sessionId !== undefined && sessionId !== "" ? sessions.get(sessionId) : undefined;
@@ -359,6 +405,8 @@ async function main(): Promise<void> {
     mcp_endpoint: "/mcp",
     health_endpoint: "/healthz",
     db: "postgres",
+    auth: "oauth-bearer",
+    issuer: config.keycloakIssuer,
     trust_proxy: config.trustProxy,
   });
 }

@@ -1,18 +1,22 @@
 #!/usr/bin/env node
 /**
- * RS-D0 smoke test.
+ * RS-D1 smoke test.
  *
- * 실행 중인 서버(로컬 또는 Docker)에 대해 다음을 검증한다.
- *  1. GET /healthz 동작
- *  2. MCP Streamable HTTP handshake (initialize)
- *  3. 도구 3종 노출 및 annotation
- *  4. rs_ping → rs_create_test_record(UUID/시간 발급) → rs_get_test_record 왕복
- *  5. 미존재 record_id, 잘못된 label, 잘못된 UUID 거부
- *  6. 세션 없는 POST 400, 알 수 없는 세션 404
+ * 두 모드:
+ * - 인증 모드(전체 suite): RS_TEST_TOKEN_URL + RS_TEST_CLIENT_SECRET 설정 시.
+ *   client_credentials로 머신 토큰을 발급받아 전체 검증을 수행한다(S3부터 /mcp는 OAuth 필수).
+ *   실행 예(compose 네트워크 내):
+ *     docker compose -p rs-dots-poc run --rm --env-file .env \
+ *       -v "<저장소 경로>:/work" -w /work \
+ *       -e MCP_BASE_URL=http://api:8787/mcp \
+ *       -e RS_TEST_TOKEN_URL=http://keycloak:8080/realms/rs-d0/protocol/openid-connect/token \
+ *       api node tests/smoke.mjs
+ * - 비인증 모드(부분): healthz 공개 + /mcp 401 + metadata 라우트 200만 검증.
  *
- * 사용법:
- *   node tests/smoke.mjs
- *   MCP_BASE_URL=http://127.0.0.1:8787/mcp node tests/smoke.mjs
+ * 환경 변수:
+ *   MCP_BASE_URL (기본 http://127.0.0.1:8787/mcp)
+ *   RS_TEST_TOKEN_URL / RS_TEST_CLIENT_ID(기본 rs-test-client) / RS_TEST_CLIENT_SECRET
+ *   RS_TEST_SCOPE (기본 "rs.tools.read rs.tools.write")
  */
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -20,6 +24,10 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 
 const MCP_URL = new URL(process.env.MCP_BASE_URL ?? "http://127.0.0.1:8787/mcp");
 const ORIGIN = MCP_URL.origin;
+const TOKEN_URL = process.env.RS_TEST_TOKEN_URL ?? "";
+const CLIENT_ID = process.env.RS_TEST_CLIENT_ID ?? "rs-test-client";
+const CLIENT_SECRET = process.env.RS_TEST_CLIENT_SECRET ?? "";
+const SCOPES = process.env.RS_TEST_SCOPE ?? "rs.tools.read rs.tools.write";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -57,10 +65,36 @@ async function callSafely(client, name, args) {
   }
 }
 
-async function main() {
-  console.log(`RS-D0 smoke test → ${MCP_URL.toString()}\n`);
+async function fetchTestToken() {
+  const res = await fetch(TOKEN_URL, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "client_credentials",
+      client_id: CLIENT_ID,
+      client_secret: CLIENT_SECRET,
+      scope: SCOPES,
+    }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || typeof body.access_token !== "string") {
+    throw new Error(
+      `토큰 발급 실패 (${res.status}): ${JSON.stringify(body).slice(0, 200)}`
+    );
+  }
+  return body.access_token;
+}
 
-  // 1. healthz
+async function main() {
+  console.log(`RS-D1 smoke test → ${MCP_URL.toString()}`);
+  const authEnabled = TOKEN_URL !== "" && CLIENT_SECRET !== "";
+  console.log(
+    authEnabled
+      ? "(인증 모드 — 전체 suite)\n"
+      : "(비인증 모드 — 부분 검사만. 전체 suite는 RS_TEST_TOKEN_URL/RS_TEST_CLIENT_SECRET 필요)\n"
+  );
+
+  // 1. healthz (항상 공개)
   console.log("[healthz]");
   const healthRes = await fetch(`${ORIGIN}/healthz`);
   check("GET /healthz 200", healthRes.status === 200, `status=${healthRes.status}`);
@@ -68,10 +102,49 @@ async function main() {
   check("healthz status=ok", health.status === "ok", JSON.stringify(health));
   check("healthz에 내부정보 미노출", health.database === undefined && health.dsn === undefined);
 
-  // 2. MCP handshake + tool discovery
+  // 2. OAuth Protected Resource Metadata (공개)
+  const metaRes = await fetch(`${ORIGIN}/.well-known/oauth-protected-resource`);
+  check("GET metadata 200", metaRes.status === 200, `status=${metaRes.status}`);
+
+  // 3. 비인증 /mcp → 401 (권한 차단 I-1)
+  const initBody = JSON.stringify({
+    jsonrpc: "2.0",
+    id: 1,
+    method: "initialize",
+    params: {
+      protocolVersion: "2025-06-18",
+      capabilities: {},
+      clientInfo: { name: "rs-smoke", version: "0.0.0" },
+    },
+  });
+  const unauthRes = await fetch(MCP_URL, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+    },
+    body: initBody,
+  });
+  check("비인증 /mcp POST 401", unauthRes.status === 401, `status=${unauthRes.status}`);
+  check(
+    "401에 WWW-Authenticate 포함",
+    unauthRes.headers.get("www-authenticate") !== null
+  );
+
+  if (!authEnabled) {
+    console.log(`\n결과(부분): ${passed} passed, ${failed} failed`);
+    process.exit(failed > 0 ? 1 : 0);
+  }
+
+  // 4. 인증 모드 — 전체 suite
+  const token = await fetchTestToken();
+  const authHeaders = { authorization: `Bearer ${token}` };
+
   console.log("\n[MCP handshake / tools]");
-  const client = new Client({ name: "rs-d0-smoke", version: "0.1.0" });
-  const transport = new StreamableHTTPClientTransport(MCP_URL);
+  const client = new Client({ name: "rs-d1-smoke", version: "0.2.0" });
+  const transport = new StreamableHTTPClientTransport(MCP_URL, {
+    requestInit: { headers: authHeaders },
+  });
   await client.connect(transport);
   check("initialize 성공", client.getServerVersion() !== undefined);
 
@@ -85,10 +158,7 @@ async function main() {
   );
 
   const byName = Object.fromEntries(toolsResult.tools.map((t) => [t.name, t]));
-  check(
-    "rs_ping readOnlyHint",
-    byName.rs_ping?.annotations?.readOnlyHint === true
-  );
+  check("rs_ping readOnlyHint", byName.rs_ping?.annotations?.readOnlyHint === true);
   check(
     "rs_create_test_record 쓰기 annotation",
     byName.rs_create_test_record?.annotations?.readOnlyHint === false
@@ -98,7 +168,6 @@ async function main() {
     byName.rs_get_test_record?.annotations?.readOnlyHint === true
   );
 
-  // 3. rs_ping
   console.log("\n[rs_ping]");
   const ping = await client.callTool({ name: "rs_ping" });
   const pingBody = payloadOf(ping);
@@ -106,11 +175,10 @@ async function main() {
   check("rs_ping status=ok", pingBody?.status === "ok", JSON.stringify(pingBody));
   check("rs_ping 서버시간 ISO-8601", typeof pingBody?.time === "string" && !Number.isNaN(Date.parse(pingBody.time)));
 
-  // 4. create → get 왕복
   console.log("\n[rs_create_test_record → rs_get_test_record]");
   const created = await client.callTool({
     name: "rs_create_test_record",
-    arguments: { label: "RS-D0 smoke record" },
+    arguments: { label: "RS-D1 smoke record" },
   });
   const createdBody = payloadOf(created);
   check("생성 isError 아님", created.isError !== true, JSON.stringify(createdBody));
@@ -126,10 +194,9 @@ async function main() {
   check("조회 isError 아님", got.isError !== true);
   check("조회 found=true", gotBody?.found === true);
   check("조회 record_id 일치", gotBody?.record?.record_id === createdBody.record_id);
-  check("조회 label 일치", gotBody?.record?.label === "RS-D0 smoke record");
+  check("조회 label 일치", gotBody?.record?.label === "RS-D1 smoke record");
   check("조회 created_at 일치", gotBody?.record?.created_at === createdBody.created_at);
 
-  // 5. 기본 label (생략 시) 및 trim 동작
   const createdDefault = await client.callTool({
     name: "rs_create_test_record",
     arguments: {},
@@ -139,12 +206,11 @@ async function main() {
 
   const createdSpaced = await client.callTool({
     name: "rs_create_test_record",
-    arguments: { label: "  RS-D0 spaced label  " },
+    arguments: { label: "  RS-D1 spaced label  " },
   });
   const createdSpacedBody = payloadOf(createdSpaced);
-  check("label 앞뒤 공백 자동 제거", createdSpacedBody?.label === "RS-D0 spaced label", String(createdSpacedBody?.label));
+  check("label 앞뒤 공백 자동 제거", createdSpacedBody?.label === "RS-D1 spaced label", String(createdSpacedBody?.label));
 
-  // 6. 거부 케이스
   console.log("\n[거부 케이스]");
   const missing = await callSafely(client, "rs_get_test_record", {
     record_id: "00000000-0000-4000-8000-000000000000",
@@ -161,13 +227,13 @@ async function main() {
 
   await client.close();
 
-  // 7. HTTP 수준 세션 검증
-  console.log("\n[HTTP 세션 검증]");
+  console.log("\n[HTTP 세션 검증 (인증됨)]");
   const noSession = await fetch(MCP_URL, {
     method: "POST",
     headers: {
       "content-type": "application/json",
       accept: "application/json, text/event-stream",
+      ...authHeaders,
     },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
   });
@@ -179,6 +245,7 @@ async function main() {
       "content-type": "application/json",
       accept: "application/json, text/event-stream",
       "mcp-session-id": "deadbeef-0000-4000-8000-000000000000",
+      ...authHeaders,
     },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
   });

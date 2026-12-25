@@ -34,10 +34,10 @@
 | D1-1 | ADR 3종 + RS-D1 세부 계획서 작성 + 사용자 검토 | [완료] | 2026-12-25 전체 승인(결정 항목 1~5) |
 | D1-2 | 저장소 구조 재편(§8.1 monorepo, D0 코드 apps/api 이동) | [완료] | 2026-12-25 게이트 통과: typecheck 0오류, unit 10/10, smoke 27/27 |
 | D1-3 | PostgreSQL 16 + migration(§5.1 스키마) | [완료] | 2026-12-25 — 통합 9/9, smoke 27/27, 재시작 영속성 확인 |
-| D1-4 | Keycloak dev realm + Agent/Owner 클라이언트 분리 + /mcp OAuth | [대기] | ADR-002 — auth.sas-security.site 터널 추가 필요(사용자 확인) |
+| D1-4 | Keycloak dev realm + Agent/Owner 클라이언트 분리 + /mcp OAuth | [완료] | 2026-12-25 — 권한 차단 18/18, smoke 인증 30/30 (속기 10). auth 터널 hostname은 S5 |
 | D1-5 | 고정 fixture 시스템(서버 등록 메타데이터) | [완료] | 002_seed_fixtures migration 2종 + digest 검증(통합 9/9) |
 | D1-6 | API 계약(§6.2 REST + §6.1 MCP 읽기 도구) + contracts 패키지 | [대기] | zod 단일 원천 |
-| D1-7 | 로컬 기동 + 권한 차단 시험(RS-T12 preview) + 플러그인 재등록/봉봉 재시험 | [대기] | D1 완료 조건 |
+| D1-7 | 로컬 기동 + 권한 차단 시험(RS-T12 preview) + 플러그인 재등록/봉봉 재시험 | [진행] | 권한 차단 18/18 완료(S3) — 잔여: 플러그인 재등록/봉봉 재시험(S5) |
 | RS-D2 | Intent Registry, 위임, L0~L3 정책 Core, idempotency | [대기] |
 | RS-D3 | Witness ACK, 상태 전이, veto/철회, Gmail SMTP Executor (테스트 Double 우선) | [대기] |
 | RS-D4 | Owner/Agent Portal, MCP 도구 완성 | [대기] |

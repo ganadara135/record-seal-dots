@@ -1,8 +1,8 @@
 /**
- * RS-D0 서버 설정.
+ * RS-D1 서버 설정.
  *
- * 모든 값은 환경 변수로 주입받으며 비밀정보를 포함하지 않는다.
- * 기본값은 로컬/Docker 모두 동작하도록 보수적으로 잡는다.
+ * 모든 값은 환경 변수로 주입되며 비밀정보를 포함하지 않는다.
+ * DATABASE_URL/KEYCLOAK_ISSUER는 S3부터 필수 — 누락 시 시작에 실패한다(fail-fast).
  */
 
 export const SERVER_NAME = "record-seal-dots";
@@ -18,6 +18,14 @@ export interface AppConfig {
   port: number;
   /** PostgreSQL 연결 URL — compose가 .env의 POSTGRES_PASSWORD로 조립해 주입(S2~). */
   databaseUrl: string;
+  /** Keycloak realm issuer — S3: 내부 URL, S5: 공개 URL로 전환(계획서 M-1 실측). */
+  keycloakIssuer: string;
+  /** JWKS 조회 URL — issuer에서 파생(compose 네트워크 내부 경로). */
+  jwksUrl: string;
+  /** 허용 audience (결정 D-6 — Keycloak audience mapper 값과 일치). */
+  rsApiAudience: string;
+  /** 공개 기준 URL — OAuth 메타데이터 resource/WWW-Authenticate 용도. */
+  rsPublicBaseUrl: string;
   trustProxy: boolean;
   maxSessions: number;
   sessionIdleMs: number;
@@ -50,14 +58,26 @@ function requireString(env: NodeJS.ProcessEnv, key: string): string {
   if (value === undefined || value.trim() === "") {
     throw new Error(`${key} environment variable is required`);
   }
-  return value;
+  return value.trim();
+}
+
+function optionalString(raw: string | undefined): string | undefined {
+  const trimmed = raw?.trim();
+  return trimmed === undefined || trimmed === "" ? undefined : trimmed;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
+  const port = parsePort(env.PORT ?? "8787");
+  const keycloakIssuer = requireString(env, "KEYCLOAK_ISSUER").replace(/\/+$/, "");
   return {
     host: env.HOST ?? "0.0.0.0",
-    port: parsePort(env.PORT ?? "8787"),
+    port,
     databaseUrl: requireString(env, "DATABASE_URL"),
+    keycloakIssuer,
+    jwksUrl: `${keycloakIssuer}/protocol/openid-connect/certs`,
+    rsApiAudience: optionalString(env.RS_API_AUDIENCE) ?? "rs-api",
+    rsPublicBaseUrl:
+      optionalString(env.RS_PUBLIC_BASE_URL) ?? `http://127.0.0.1:${port}`,
     // 터널/리버스 프록시 뒤에서 실제 클라이언트 IP(X-Forwarded-For)를 사용할지 여부.
     // 앱 포트가 루프백에게만 바인딩된 compose 구성에서만 true로 설정한다.
     trustProxy: env.TRUST_PROXY === "true",

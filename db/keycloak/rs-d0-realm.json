@@ -1,0 +1,13 @@
+{
+  "realm": "rs-d0",
+  "enabled": true,
+  "displayName": "Record Seal D0 (RS-D1)",
+  "registrationAllowed": false,
+  "rememberMe": false,
+  "verifyEmail": false,
+  "resetPasswordAllowed": false,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 300,
+  "ssoSessionMaxLifespan": 1800
+}
