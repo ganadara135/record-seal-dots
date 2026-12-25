@@ -529,3 +529,22 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
   reconnect 재시도(플러그인 재추가 불필요 — 현재 클라이언트 수정 완료).
   예상: 브라우저 Keycloak 로그인 → (Temporary ON이면 비밀번호 변경) → consent →
   복귀 → 도구 3종.
+
+### 2026-12-26 — ChatGPT OAuth 연결 성공 (S5 마일스톤)
+
+- 사용자 보고: 연결 성공. 서버 측 증거(2026-12-25 14:57 UTC):
+  - OpenAI egress(9.129.43.x) → /mcp: `server/discover` 프로브(400 — 무해) →
+    세션 initialize ×2 **200** → notifications/initialized 202 → **tools/list 200**
+  - tools/list 200 = Bearer 토큰 검증 통과 → **OAuth 전 과정(DCR → 로그인 →
+    consent → 토큰 발급 → MCP 호출) 종단 성공**.
+- 415 미스터리 해소: ChatGPT가 `Content-Type: application/octet-stream`(accept */*)
+  프로브 1회 → 415 → **무해**(이후 JSON-RPC 흐름은 성공). 이전의 "no browser setup
+  URL" 에러는 Invalid scopes 때문이었고 415와 무관. 수정 불필요(관찰 기록만).
+- DCR 출처 IP 통찰: CLIENT_REGISTER* 이벤트의 ipAddress = 사용자 home IP →
+  **ChatGPT는 DCR을 브라우저 측에서 수행** → sender-match check off가 정답이었음.
+- Keycloak은 성공 LOGIN/CODE_TO_TOKEN 이벤트를 기본 기록하지 않음(에러만 기록) —
+  검증 근거는 api 측 토큰 검증 로그.
+- tools/call은 아직 없음(call-log 마지막 10:18 = OpenCode S5 검증) →
+  **T-1~T-3(일반 ChatGPT) + 봉봉(dots) 재시험은 사용자 실행 대기**.
+- 다음(사용자): ① 일반 ChatGPT T-1~T-3 → ② 봉봉(dots) 동일 → record_id 보고 →
+  서버 대조 → TEST-REPORT-D1 기록 → cleanup(터널 중단, 플러그인 삭제).
