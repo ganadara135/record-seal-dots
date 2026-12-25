@@ -74,12 +74,13 @@ persist-check 독립 조회 재확인: label "GPT-D1-T02-test", created_at 2026-
 5. OAuth 전 과정(DCR → 로그인 rs-owner-demo → consent → 토큰 발급 → tools/call)이 **두 surface 모두** 통과.
 6. ChatGPT는 턴마다 새 세션을 생성/종료 — stateful 세션 구현과 호환 확인.
 
-## Cleanup 체크리스트 (사용자)
+## Cleanup 체크리스트 (2026-12-26 완료 확인)
 
-- [ ] 터널 중단 — **즉시 권장** (시험 완료): `docker compose -p rs-dots-poc --profile tunnel stop cloudflared`
-- [ ] ChatGPT 플러그인 "Record Seal D1 (test)" 삭제
-- [ ] 시뮬레이션 클라이언트 3종 삭제: "ChatGPT Connector Sim", "ChatGPT Connector Sim 2", "ChatGPT Connector Sim Defaults"
-- [ ] DCR 클라이언트(name "ChatGPT", `80b39dae-…`) 삭제 — 플러그인 삭제 후 고아 클라이언트 (선택)
+- [x] 터널 중단 — 확인됨: cloudflared 미기동, mcp/auth.sas-security.site HTTP 530
+- [x] ChatGPT 플러그인 "Record Seal D1 (test)" 삭제 — 사용자 보고
+- [x] 시뮬레이션 클라이언트 3종 삭제: "ChatGPT Connector Sim", "ChatGPT Connector Sim 2",
+      "ChatGPT Connector Sim Defaults" — 사용자 보고
+- [x] DCR 클라이언트(name "ChatGPT", `80b39dae-…`) 삭제 — 선택 항목, 사용자 보고
 - [ ] (선택) Keycloak 익명 DCR 정책 원복 — realm이 PoC 전용이면 유지 무해, 재사용 계획 시 검토
 
 ## 최종 판정

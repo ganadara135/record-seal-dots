@@ -1,5 +1,9 @@
 # RS-D1 ChatGPT Plugin 등록·시험 절차 (OAuth — S5)
 
+> **상태 (2026-12-26)**: 이 절차로 **실측 성공** — RS-T01/T02-GPT·DOTS PASS
+> (docs/TEST-REPORT-D1.md). 재시험 시 아래 "실측으로 확인된 설정" 절과
+> 0-5의 확정 내용을 참고할 것.
+
 목표: 터널 경유로 **인증된(OAuth) MCP 서버**에 일반 ChatGPT와 봉봉(dots)이
 read → write → read를 수행하고, 서버가 발급한 record_id로 대조한다
 (RS-D1 완료 조건 — 계획서 §1, PLAN.md §10.1 변형).
@@ -61,23 +65,25 @@ ChatGPT 커넥터의 OAuth 로그인(authorization code + PKCE)에 사용할
 5. **Credentials** 탭 → Set password → 임시 비밀번호 입력, **Temporary ON**(첫 로그인 변경 권장)
 6. 비밀번호는 이 문서/채팅에 기록하지 않는다 (본인이 보관)
 
-### 0-5. rs-agent redirect URI (미확정 — 실측 항목)
+### 0-5. rs-agent redirect URI — **실측 완료 (2026-12-25)**
 
-ChatGPT 커넥터가 사용하는 OAuth callback URL 형식은 **문서만으로 확정 불가**
-(계획서 §8-1 오픈 쿼스천). 실측 절차:
+결론: ChatGPT는 **동적 클라이언트 등록(RFC 7591, DCR)을 브라우저 측에서
+수행**한다. `rs-agent` 수동 등록 경로는 사용되지 않는다.
 
-1. 아래 1단계(플러그인 등록)를 먼저 시도한다
-2. 연결 시 Keycloak 로그인 화면으로 리다이렉트되고 **오류 페이지**(예:
-   invalid redirect_uri)가 뜨면, 브라우저 주소창의 URL에서
-   `redirect_uri=` 파라미터 값을 복사한다
-3. 그 값을 아래에 기록하고 OpenCode에게 전달 → rs-agent 클라이언트에 등록
-   (부트스트랩 스크립트/대시보드 갱신은 OpenCode 작업)
-4. 재시도 → 로그인 성공해야 진행
-
-> **차단 조건**: ChatGPT가 동적 클라이언트 등록(RFC 7591)을 강제하고
-> Keycloak이 이를 지원하지 않으면 이 경로는 BLOCKED로 기록한다(우회 금지 —
-> PLAN.md §2.1: 플랫폼 승인·안전 정책 우회 없음). 그 경우 B 경로(브라우저 Portal)
-> 검토로 넘어간다.
+- callback URL: stable `https://chatgpt.com/connector_platform_oauth_redirect`
+  (RFC 9207 경로 — DCR 시 제시 redirect와 실제 authorize callback이 다름)
+- CIMD(Client ID Metadata Documents)는 Keycloak 26.5 미지원 → **DCR-only 경로**
+- Keycloak 익명 DCR 호환 설정(필수):
+  - Anonymous client registration **ON**, Trusted Hosts = `chatgpt.com`,
+    sender-match check **OFF**(DCR이 브라우저에서 출발하므로), Client URIs
+    Must Match **ON**, Consent Required **ON**
+  - Client registration policies → Allowed Client Scopes에 **`openid` 추가**
+    (ChatGPT DCR 요청 scope에 `openid` 포함 — 미허용 시 403)
+  - realm default client scopes에 `rs.tools.read/write/owner` 지정
+    (DCR 클라이언트에 자동 배정 — 미지정 시 authorize "Invalid scopes" 거부)
+- ChatGPT 측 "This app does not provide a browser setup URL" 에러는
+  Allowed Client Scopes 403의 외피였다 — 플러그인 **완전 삭제 후 재추가**로
+  새 클라이언트가 등록된다.
 
 ---
 

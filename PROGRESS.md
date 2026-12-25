@@ -548,3 +548,18 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
   **T-1~T-3(일반 ChatGPT) + 봉봉(dots) 재시험은 사용자 실행 대기**.
 - 다음(사용자): ① 일반 ChatGPT T-1~T-3 → ② 봉봉(dots) 동일 → record_id 보고 →
   서버 대조 → TEST-REPORT-D1 기록 → cleanup(터널 중단, 플러그인 삭제).
+
+### 2026-12-26 — RS-D1 완료 마감 (속기 16)
+
+- T-1~T-3 실측 PASS: RS-T01/T02-GPT + RS-T01/T02-DOTS 4건 (docs/TEST-REPORT-D1.md,
+  커밋 78c62af). record `96743127-…`(GPT) / `5730289f-…`(dots) 생성→조회 왕복 일치.
+- Cleanup 확인:
+  - 터널(cloudflared) 중단 확인 — `docker compose -p rs-dots-poc ps`에 미포함,
+    mcp/auth.sas-security.site 모두 HTTP 530(오리진 미도달) = **외부 노출 종료**.
+  - 플러그인 삭제·시뮬레이션 클라이언트 정리는 사용자 보고 완료로 기록.
+- 로컬 스택(api/keycloak/postgres)은 루프백 바인딩 유지 상태 — 공개 경로 없음.
+  재사용 시 `docker compose -p rs-dots-poc --profile tunnel up -d cloudflared` +
+  터널 hostname 재확인 후 시험 (D1-CHATGPT-OAUTH-SETUP.md 절차).
+- **RS-D1 판정: 완료** (D1-1~D1-7 전부 [완료], TASKS.md 갱신).
+  다음 단계 RS-D2(Intent Registry, 위임, L0~L3 정책 Core, idempotency)는
+  사용자 착수 승인 대기 (PLAN.md §9 규칙).

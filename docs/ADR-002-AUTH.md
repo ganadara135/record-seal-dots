@@ -1,6 +1,7 @@
 # ADR-002: 인증 — OAuth/OIDC 제공자와 역할 분리
 
-- 상태: **승인** (2026-12-25 — Keycloak 선택 포함 사용자 전체 승인. 미해결 항목 §"미해결"은 D1 실측 후 보강)
+- 상태: **승인** (2026-12-25 — Keycloak 선택 포함 사용자 전체 승인. 미해결 항목은
+  2026-12-26 D1 실측으로 보강 완료 — §"실측 결과 보강")
 - 작성: OpenCode
 - 관련: PLAN.md §2.1, §2.3, §4.1, §5.1, §6.2, §8
 
@@ -83,3 +84,28 @@
 2. `auth.sas-security.site`의 DNS/터널 구성 실측(CNAME 추가 — 사용자 확인
    대상, 기존 레코드 무관).
 3. Keycloak 리소스 사용량 실측 및 compose 헬스체크 설정.
+
+## 실측 결과 보강 (2026-12-25~26, S5 — RS-T01/T02-GPT·DOTS PASS)
+
+위 미해결 3건 모두 실측으로 확인됨 (증거: docs/TEST-REPORT-D1.md,
+PROGRESS.md 속기 13~16):
+
+1. **DCR 지원 = 예, CIMD = 아니오** → DCR-only 경로 확정.
+   - ChatGPT는 **브라우저 측에서 DCR**을 수행한다(CLIENT_REGISTER 이벤트의
+     ipAddress = 사용자 home IP). Keycloak Trusted Hosts는 `chatgpt.com`,
+     sender-match check **off**가 정답.
+   - callback은 stable 경로 `https://chatgpt.com/connector_platform_oauth_redirect`
+     (RFC 9207) 사용 — DCR 시 제시 redirect와 실제 authorize callback이 다름.
+   - 도구 승인 UX: write 도구(rs_create_test_record) 호출 시 ChatGPT가
+     사용자 승인 확인 요청(readOnlyHint=false 반영 확인).
+   - Keycloak 호환 설정(필수): 익명 DCR 허용 + Trusted Hosts +
+     Allowed Client Scopes 정책이 `openid`를 허용해야 함(미포함 시 403 —
+     ChatGPT DCR 요청에 `openid` 포함). DCR 클라이언트에는 realm default
+     client scopes로 `rs.tools.*`/`rs.owner`가 자동 배정되어야 authorize 통과.
+2. **auth.sas-security.site 터널 구성 = 동작 확인** — hostname
+   `auth.sas-security.site → http://keycloak:8080`, issuer는 공개 URI
+   `https://auth.sas-security.site/realms/rs-d0`(iss 검증) + JWKS는 내부
+   URI(split-horizon). 시험 종료 후 터널 중단 확인(HTTP 530).
+3. **Keycloak 리소스 = 설계 추정치 범위 내** — compose 헬스체크
+   (service_healthy)로 api 기동 순서 제어, 5시간+ 안정 가동 확인.
+   memory 제한 미설정이나 호스트 여유 범위에서 정상.
