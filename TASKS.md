@@ -49,7 +49,7 @@
 | ID | 작업 | 상태 | 비고 |
 |---|---|---|---|
 | D2-1 | 세부 계획서 작성 + 사용자 검토(결정 항목 1~5) | [진행] | 2026-12-26 작성, 승인 대기 |
-| D2-2 | S1: contracts 확장(ActionType 3종) + core/policy.ts + 단위시험 | [대기] | 등급 매트릭스, DENY 사유, 해시 벡터 |
+| D2-2 | S1: contracts 확장(ActionType 3종) + core/policy.ts + 단위시험 | [완료] | 2026-12-26 — typecheck 0, 단위 49/49 (core 33: policy 20신규) |
 | D2-3 | S2: migration 003(drafts·input_hash) + repositories + Owner API + 통합시험 | [대기] | 위임 등록/철회/스코핑, audit 체인 |
 | D2-4 | S3: Agent REST + MCP 도구 4종 + 멱등 집행 + 통합시험(RS-T03/07/10/11/12) | [대기] | L0/L1 실행, L2/L3 접수 |
 | D2-5 | S4: smoke flow 모드 + 전체 게이트 + TEST-REPORT-D2 | [대기] | 로컬 판정 기록 |

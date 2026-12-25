@@ -46,12 +46,26 @@ export const ProtectionLevelSchema = z.enum(PROTECTION_LEVELS);
 export type ProtectionLevel = z.infer<typeof ProtectionLevelSchema>;
 
 /**
- * 행위 타입 — 현재 PoC 범위는 send_test_email(D3) 1종.
- * D2/D3에서 확장(확장 시 이 enum과 PLAN.md §4.1 표를 함께 갱신).
+ * 행위 타입 — PLAN.md §4.1 allowed_actions 예시 3종 (RS-D2 결정 항목 5).
+ * 등급: list_test_contacts→L0, create_draft→L1, send_test_email→L2/L3(fixture 분류).
+ * 확장 시 이 enum과 PLAN.md §4.1 표를 함께 갱신한다.
  */
-export const ACTION_TYPES = ["send_test_email"] as const;
+export const ACTION_TYPES = [
+  "list_test_contacts",
+  "create_draft",
+  "send_test_email",
+] as const;
 export const ActionTypeSchema = z.enum(ACTION_TYPES);
 export type ActionType = z.infer<typeof ActionTypeSchema>;
+
+/**
+ * rs_request_action이 수용하는 행위 — L0(list_test_contacts)는 전용 읽기 도구로
+ * 요청 등록을 받지 않는다 (PLAN.md §6.1: "rs_request_action은 L0 접수용 도구가
+ * 아니라 초안·테스트 이메일 발송 요청만 사용한다").
+ */
+export const REQUEST_ACTION_TYPES = ["create_draft", "send_test_email"] as const;
+export const RequestActionTypeSchema = z.enum(REQUEST_ACTION_TYPES);
+export type RequestActionType = z.infer<typeof RequestActionTypeSchema>;
 
 /** fixture 분류 (PLAN.md §4.2, fixtures 테이블 CHECK와 동일 집합). */
 export const DATA_CLASSIFICATIONS = ["PUBLIC", "RESTRICTED_FIXTURE"] as const;

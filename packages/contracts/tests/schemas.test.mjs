@@ -5,6 +5,8 @@ import {
   TERMINAL_REQUEST_STATUSES,
   PROTECTION_LEVELS,
   DATA_CLASSIFICATIONS,
+  ACTION_TYPES,
+  REQUEST_ACTION_TYPES,
   ErrorEnvelopeSchema,
   rsPingOutputSchema,
   rsCreateTestRecordInputSchema,
@@ -31,6 +33,17 @@ test("states: enum 정합 (PLAN §5.2 상태 12종, §4.2 수준/분류)", () =>
   assert.ok(DATA_CLASSIFICATIONS.includes("RESTRICTED_FIXTURE"));
   // fixtures 테이블 CHECK(001_init)와 동일 집합
   assert.equal(DATA_CLASSIFICATIONS.length, 2);
+});
+
+test("states: 행위 타입 3종 (PLAN §4.1, RS-D2 결정 항목 5)", () => {
+  assert.deepEqual([...ACTION_TYPES].sort(), [
+    "create_draft",
+    "list_test_contacts",
+    "send_test_email",
+  ]);
+  // rs_request_action 수용 집합 — L0 전용 도구는 제외 (PLAN §6.1)
+  assert.deepEqual([...REQUEST_ACTION_TYPES], ["create_draft", "send_test_email"]);
+  assert.equal(REQUEST_ACTION_TYPES.includes("list_test_contacts"), false);
 });
 
 test("MCP 레지스트리: 도구 7종 (active 3 + contract-only 4)", () => {
@@ -97,6 +110,17 @@ test("rs_request_action 계약: PLAN §6.1 예시 페이로드", () => {
     rsRequestActionInputSchema.safeParse({
       delegation_id: "d",
       action_type: "delete_everything",
+      recipient: "a",
+      fixture_id: "f",
+      idempotency_key: "k",
+    }).success,
+    false
+  );
+  // L0 전용 행위는 요청 등록 불가 (PLAN §6.1 — rs_list_test_contacts 전용)
+  assert.equal(
+    rsRequestActionInputSchema.safeParse({
+      delegation_id: "d",
+      action_type: "list_test_contacts",
       recipient: "a",
       fixture_id: "f",
       idempotency_key: "k",

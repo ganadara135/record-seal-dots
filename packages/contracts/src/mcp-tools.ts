@@ -9,7 +9,7 @@
 
 import { z } from "zod";
 import {
-  ActionTypeSchema,
+  RequestActionTypeSchema,
   ProtectionLevelSchema,
   RequestStatusSchema,
   UuidSchema,
@@ -82,12 +82,13 @@ export const rsListTestContactsOutputSchema = z.object({
 
 /**
  * rs_request_action — 쓰기. 요청 등록만 수행(실행 아님).
- * recipient/fixture_id는 서버측 allowlist·fixture 등록본과 대조되며,
- * 계약상의 형식 검사를 통과해도 정책 판정(D2)에서 거부될 수 있다.
+ * action_type은 create_draft/send_test_email만 수용 (L0는 rs_list_test_contacts
+ * 전용 — PLAN.md §6.1). recipient/fixture_id는 서버측 allowlist·fixture 등록본과
+ * 대조되며, 계약상의 형식 검사를 통과해도 정책 판정(core policy)에서 거부된다.
  */
 export const rsRequestActionInputSchema = z.object({
   delegation_id: z.string().min(1),
-  action_type: ActionTypeSchema,
+  action_type: RequestActionTypeSchema,
   recipient: z.string().min(1).max(254),
   fixture_id: z.string().min(1),
   idempotency_key: z.string().min(1).max(128),

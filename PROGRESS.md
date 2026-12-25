@@ -563,3 +563,22 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
 - **RS-D1 판정: 완료** (D1-1~D1-7 전부 [완료], TASKS.md 갱신).
   다음 단계 RS-D2(Intent Registry, 위임, L0~L3 정책 Core, idempotency)는
   사용자 착수 승인 대기 (PLAN.md §9 규칙).
+
+### 2026-12-26 — RS-D2 계획서 승인 + S1 완료 (속기 17)
+
+- RS-D2 세부 계획서 v1.0 작성·사용자 승인(결정 항목 1~5 전체, 커밋 7ab2b57).
+- **S1 완료** — contracts 확장 + 판정 Core + 단위시험:
+  - contracts: ACTION_TYPES 3종(list_test_contacts/create_draft/send_test_email),
+    RequestActionTypeSchema 분리(rs_request_action은 L0 미수용 — PLAN §6.1).
+  - core/policy.ts(신규): POLICY_VERSION=rs-policy-v1, evaluateRequest(순수 함수,
+    now 주입) — DENY 6종(정책버전→철회→만료→행위범위→fixture→수신처 순서
+    결정론), 등급 판정(create_draft→L1, send+PUBLIC→L2, send+RESTRICTED→L3,
+    fixture 메타데이터에서만 도출 — 불변식 6), computeActionHash(스냅샷 7필드
+    바인딩)/computeInputHash(멱등 payload 비교 — 결정 D-6).
+  - 구현 세분화 1건(계획서 §4.1과 동일 취지, 코드 주석 기록): fixture 필수
+    검사를 create_draft에도 적용 — drafts.fixture_id NOT NULL FK이므로
+    미등록 fixture로 L1 접수 불가.
+  - 단위시험: core 33건(policy 20신규 — 등급 매트릭스, DENY 6종+만료 경계
+    (==now→DENY), 판정 순서 결정론, 해시 고정 벡터 2종+키정렬 안정성+민감도),
+    contracts 8건(action type enum 정합 추가). **전체 49/49, typecheck 0**.
+  - 해시 벡터는 독립 계산(node:crypto + 수동 canonical)으로 교차 검증.
