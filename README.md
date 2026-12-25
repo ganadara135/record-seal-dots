@@ -18,7 +18,7 @@ RS-D0의 목표는 본체 구현이 아니라 **최소 MCP probe 서버를 만�
 | `rs_create_test_record` | `label` (선택, 기본 `rs-d0-fixture`) | `record_id`(UUID), `created_at` — **서버 발급** | 쓰기 |
 | `rs_get_test_record` | `record_id` (UUID) | 기록 또는 `found=false` | 읽기 |
 
-- SQLite(node:sqlite 내장 모듈) 볼륨 영속화
+- 테스트 기록 영속화 (D0: SQLite → **D1 S2부터: PostgreSQL 16** + SQL migration)
 - MCP 호출 로그 (stdout JSON lines + `mcp_call_log` 테이블)
 - rate limit, 요청 크기 제한, 세션 수/유휴 제한
 
@@ -29,34 +29,50 @@ RS-D0의 목표는 본체 구현이 아니라 **최소 MCP probe 서버를 만�
 
 ### Docker (권장)
 
+전제: `.env`에 `POSTGRES_PASSWORD` 설정 (S2부터 필수 — 없으면 compose가 거부).
+
 ```powershell
 docker compose -p rs-dots-poc config          # 검증
-docker compose -p rs-dots-poc up -d --build   # 기동
-docker compose -p rs-dots-poc ps              # 상태 (healthy 확인)
-docker compose -p rs-dots-poc logs --tail 100
+docker compose -p rs-dots-poc up -d --build   # 기동 (api + postgres)
+docker compose -p rs-dots-poc ps              # 상태 (모두 healthy 확인)
+docker compose -p rs-dots-poc logs --tail 100 # api 시작 로그에 migration 적용 기록
 ```
 
-서버는 호스트 `127.0.0.1:8787`로만 노출된다(외부 직접 노출 없음).
-종료: `docker compose -p rs-dots-poc down` (`-v` 금지 — 데이터 볼륨 보존).
+- api 컨테이너가 **시작 시 `db/migrations`를 자동 실행**(node-pg-migrate)한 뒤 리스닝한다.
+- postgres는 호스트 포트를 노출하지 않는다(compose 네트워크 내부 전용).
+  관리 접근: `docker compose -p rs-dots-poc exec postgres psql -U rs_api -d rs_api`
+- 서버는 호스트 `127.0.0.1:8787`로만 노출된다(외부 직접 노출 없음).
+- 종료: `docker compose -p rs-dots-poc down` (`-v` 금지 — 데이터 볼륨 보존).
 
 ### 로컬 (Node.js 24+ / 개발용)
+
+`DATABASE_URL`이 필요하며(S2부터 필수), postgres가 호스트에 노출되지 않으므로
+**compose 스택 기동을 권장**한다. 호스트에서 직접 실행하려면 도달 가능한
+PostgreSQL을 별도로 준비해야 한다:
 
 ```powershell
 npm ci
 npm run build
-$env:PORT="8788"; $env:DB_PATH="$env:TEMP\rs-d0-dev.db"
-node apps/api/dist/server.js
+$env:DATABASE_URL="postgres://rs_api:<비밀번호>@<호스트>:5432/rs_api"
+node apps/api/dist/server.js   # 시작 시 migration 자동 실행
 ```
 
 ## 테스트
 
 ```powershell
-npm run typecheck     # tsc --noEmit
-npm run build
-npm test              # 단위 테스트 (node --test tests/unit/)
+npm run typecheck     # tsc --noEmit (워크스페이스 전체)
+npm run build         # contracts → core → api
+npm test              # 단위 테스트 (apps/api/tests/unit)
 npm run smoke         # 실행 중인 서버 대상 smoke test (27 checks)
 # 대상 변경:
 $env:MCP_BASE_URL="http://127.0.0.1:8787/mcp"; npm run smoke
+```
+
+통합 시험(PostgreSQL 스키마/제약 — 컨테이너 안에서 실행, compose 스택 기동 필요):
+
+```powershell
+docker compose -p rs-dots-poc run --rm -v "${PWD}:/work" -w /work api node --test tests/integration/
+# 별도 rs_api_test DB를 자동 생성/사용하며 운영 DB(rs_api)를 건드리지 않는다.
 ```
 
 ### MCP Inspector
@@ -76,12 +92,11 @@ npx -y @modelcontextprotocol/inspector --cli --transport http --server-url http:
 ### 보조 도구
 
 ```powershell
-# 최근 MCP 호출 로그 (로컬)
-$env:DB_PATH="..."; node tools/call-log.mjs
-# 컨테이너에서
+# 최근 MCP 호출 로그 — postgres가 호스트 미노출이라 컨테이너 안에서만 실행:
 docker compose -p rs-dots-poc exec -T api node /app/tools/call-log.mjs
+docker compose -p rs-dots-poc exec -T -e LIMIT=10 api node /app/tools/call-log.mjs
 
-# 재시작 전후 영속성 확인
+# 재시작 전후 영속성 확인 (HTTP 기반 — 호스트에서 실행 가능)
 node tools/persist-check.mjs create            # record_id 출력
 node tools/persist-check.mjs get <record_id>   # 조회
 ```

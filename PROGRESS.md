@@ -289,3 +289,41 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
 - 다음 S2(D1-3 PostgreSQL) 진입 조건: **사용자의 .env 시크릿 생성**
   (POSTGRES_PASSWORD, KC_BOOTSTRAP_ADMIN_PASSWORD, RS_OWNER_CLIENT_SECRET,
   RS_TEST_CLIENT_SECRET — 계획서 §9-5, 사용자가 직접 관리, OpenCode 열람 안 함).
+
+### 2026-12-25 (속기 9) — S2 (D1-3 PostgreSQL + migration, D1-5 fixture) 완료 — 게이트 전체 통과
+
+- 사용자가 `.env`에 `POSTGRES_PASSWORD` 생성(URL-safe — OpenCode 열람하지 않음).
+- 구현:
+  - **node-pg-migrate 9.0.1**(api 런타임 의존성) + SQL 파일 migration
+    (v9 `-- Up/Down Migration` 마커 형식):
+    - `db/migrations/001_init.sql` — §5.1 스키마(principals, agent_connections,
+      intents, delegations, fixtures, requests, audit_events) + probe 분리
+      (probe_records, mcp_call_log) + 멱등성 UNIQUE(connection_id, idempotency_key)
+      + CHECK/FK/인덱스
+    - `db/migrations/002_seed_fixtures.sql` — 비민감 fixture 2종
+      (PUBLIC_FIXTURE_01, RESTRICTED_FIXTURE_01). digest = SHA-256(seeded_content),
+      fixture 변경은 새 마이그레이션 원칙
+  - `apps/api/src/db/`(pool/store/migrate/index) — sqlite RecordStore → pg async
+    교체, **시작 시 자동 migration** + 실패 시 fail-fast
+  - config: `DATABASE_URL` 필수화(dbPath 제거), tools/server async 전환
+  - `tools/call-log.mjs` → pg 기반(container exec 전용 — postgres 호스트 미노출)
+  - compose: `postgres:16-alpine`(호스트 포트 없음, pg_isready healthcheck,
+    `:?` 가드), api `DATABASE_URL` 배선, rs-dots-data 마운트 제거(레거시 볼륨은
+    디스크 보존 — §9-7 사용자 결정)
+  - 편차 기록: fixture 시드를 별도 db/seed 대신 **migration 002로 흡수**(결정론적
+    단일 흐름) — db/seed 디렉터리는 D2 필요 시 도입
+- 게이트 결과:
+  - typecheck 3패키지 0 오류, 단위 **8/8**(config 테스트 DATABASE_URL 필수화 반영,
+    sqlite db 테스트는 통합으로 이동)
+  - 통합 **9/9**(컨테이너 내 `rs_api_test` DB: 스키마 10테이블, 시드 digest 일치,
+    멱등성 23505, UNIQUE 범위(다른 connection 동일 key 허용), FK 23503, CHECK 23514)
+    - 첫 실행 실패 → 수정: 테스트 hook이 테스트 DB에 migration 직접 적용
+      + fixtures는 truncate 제외(시드 보존)
+  - smoke **27/27**(PostgreSQL 백엔드), api·postgres 모두 healthy
+  - 시작 자동 migration 확인: schema_migrations에 001_init, 002_seed_fixtures 기록
+  - psql 접근 확인(10테이블, fixture digest prefix, probe_records 3건)
+  - 재시작 영속성: record `d70c4436-109a-4d16-a0b8-bfc708e04838` — api 재시작 후
+    조회 성공
+- S3 사전 조건(사용자): `.env`에 `KC_BOOTSTRAP_ADMIN_PASSWORD`,
+  `RS_OWNER_CLIENT_SECRET`, `RS_TEST_CLIENT_SECRET` 추가 (S3 게이트 시험에만 필요 —
+  코드 작업은 즉시 가능).

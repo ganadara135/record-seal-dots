@@ -7,7 +7,7 @@
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { SERVER_NAME, SERVER_VERSION } from "./config.js";
-import type { RecordStore } from "./db.js";
+import type { RecordStore } from "./db/index.js";
 import type { Logger } from "./log.js";
 import { registerTools } from "./tools.js";
 

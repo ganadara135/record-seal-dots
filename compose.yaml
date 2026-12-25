@@ -2,7 +2,9 @@
 #
 # - 프로젝트명: rs-dots-poc (PLAN.md §3.2 — 기존 PoC와 분리된 독립 프로젝트명)
 # - api: D1 API 서버 (HTTP + MCP Streamable HTTP). 포트는 루프백(127.0.0.1)에만 바인딩.
-#   (S1까지 DB는 sqlite 볼륨 유지 — S2에서 PostgreSQL로 전환, 계획서 §4 D1-3)
+#   시작 시 db/migrations 자동 실행(node-pg-migrate) 후 리스닝한다.
+# - postgres: PostgreSQL 16 — 호스트 포트 미노출(compose 네트워크 내부 전용).
+#   .env의 POSTGRES_PASSWORD 필수 (없으면 compose가 즉시 거부).
 # - cloudflared: 선택 프로필 "tunnel". CLOUDFLARE_TUNNEL_TOKEN 설정 시에만 사용.
 #   토큰은 .env 파일에만 두고 Git에 커밋하지 않는다.
 #   ⚠️ 서비스명 변경(mcp→api)으로 대시보드 public hostname의 service URL을
@@ -27,12 +29,14 @@ services:
       NODE_ENV: production
       HOST: 0.0.0.0
       PORT: "8787"
-      DB_PATH: /data/record-seal-dots.db
+      # 비밀번호는 URL-safe(hex/base64url)만 허용 — .env.example 참고
+      DATABASE_URL: postgres://rs_api:${POSTGRES_PASSWORD}@postgres:5432/rs_api
       # 앱 포트가 루프백에만 바인딩되고 cloudflared만 접속하므로
       # X-Forwarded-For 기반 실제 클라이언트 IP 기록에 사용한다.
       TRUST_PROXY: "true"
-    volumes:
-      - rs-dots-data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
     ports:
       - "127.0.0.1:8787:8787"
     healthcheck:
@@ -48,6 +52,25 @@ services:
       retries: 3
       start_period: 10s
     stop_grace_period: 15s
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: rs-dots-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rs_api
+      POSTGRES_DB: rs_api
+      # .env에서 읽음 — 미설정 시 compose가 즉시 거부된다(:?).
+      # 비밀번호는 URL-safe 문자만 (DATABASE_URL 조립에 사용 — .env.example 참고).
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env (RS-D1 S2+)}
+    volumes:
+      - rs-dots-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rs_api -d rs_api"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
 
   # Cloudflare Tunnel (원격 관리형, 토큰 방식).
   # 사용법:
@@ -84,4 +107,6 @@ services:
     command: ["tunnel", "--no-autoupdate", "--url", "http://api:8787"]
 
 volumes:
-  rs-dots-data:
+  rs-dots-pgdata:
+  # rs-dots-data: D0 sqlite 레거시 볼륨 — S2에서 미사용(마운트 제거).
+  # 디스크에 남아 있는 볼륨 자체는 보존(계획서 §9-7: 삭제 여부 사용자 결정).

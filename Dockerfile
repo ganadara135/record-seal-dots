@@ -29,6 +29,7 @@ COPY --from=build --chown=node:node /app/apps ./apps
 COPY --from=build --chown=node:node /app/packages ./packages
 COPY --from=build --chown=node:node /app/package.json ./
 COPY --chown=node:node tools ./tools
+COPY --chown=node:node db ./db
 USER node
 EXPOSE 8787
 CMD ["node", "apps/api/dist/server.js"]

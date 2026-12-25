@@ -16,7 +16,8 @@ export interface RateLimitConfig {
 export interface AppConfig {
   host: string;
   port: number;
-  dbPath: string;
+  /** PostgreSQL 연결 URL — compose가 .env의 POSTGRES_PASSWORD로 조립해 주입(S2~). */
+  databaseUrl: string;
   trustProxy: boolean;
   maxSessions: number;
   sessionIdleMs: number;
@@ -44,11 +45,19 @@ function parsePositiveInt(raw: string | undefined, fallback: number): number {
   return value;
 }
 
+function requireString(env: NodeJS.ProcessEnv, key: string): string {
+  const value = env[key];
+  if (value === undefined || value.trim() === "") {
+    throw new Error(`${key} environment variable is required`);
+  }
+  return value;
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   return {
     host: env.HOST ?? "0.0.0.0",
     port: parsePort(env.PORT ?? "8787"),
-    dbPath: env.DB_PATH ?? "./data/record-seal-dots.db",
+    databaseUrl: requireString(env, "DATABASE_URL"),
     // 터널/리버스 프록시 뒤에서 실제 클라이언트 IP(X-Forwarded-For)를 사용할지 여부.
     // 앱 포트가 루프백에게만 바인딩된 compose 구성에서만 true로 설정한다.
     trustProxy: env.TRUST_PROXY === "true",

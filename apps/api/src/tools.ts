@@ -15,7 +15,7 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { SERVER_NAME, SERVER_VERSION } from "./config.js";
-import type { RecordStore } from "./db.js";
+import type { RecordStore } from "./db/index.js";
 import type { Logger } from "./log.js";
 import { safeErrorText, shortId } from "./log.js";
 import {
@@ -52,10 +52,10 @@ interface CallLogFields {
   durationMs: number;
 }
 
-function logToolCall(store: RecordStore, logger: Logger, fields: CallLogFields): void {
+async function logToolCall(store: RecordStore, logger: Logger, fields: CallLogFields): Promise<void> {
   const durationMs = Math.round(fields.durationMs * 10) / 10;
   try {
-    store.logMcpCall({
+    await store.logMcpCall({
       ts: new Date().toISOString(),
       session_id: fields.sessionId === undefined ? null : shortId(fields.sessionId),
       tool_name: fields.tool,
@@ -106,7 +106,7 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
         time: new Date().toISOString(),
         uptime_s: Math.round(process.uptime()),
       };
-      logToolCall(store, logger, {
+      await logToolCall(store, logger, {
         tool: "rs_ping",
         sessionId: extra.sessionId,
         ok: true,
@@ -148,7 +148,7 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
       const recordId = randomUUID();
       const createdAt = new Date().toISOString();
       try {
-        const record = store.createTestRecord({
+        const record = await store.createTestRecord({
           record_id: recordId,
           label,
           created_at: createdAt,
@@ -160,7 +160,7 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
           record_id: record.record_id,
           label: record.label,
         });
-        logToolCall(store, logger, {
+        await logToolCall(store, logger, {
           tool: "rs_create_test_record",
           sessionId: extra.sessionId,
           ok: true,
@@ -182,7 +182,7 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
           session: shortId(extra.sessionId),
           error: errorText,
         });
-        logToolCall(store, logger, {
+        await logToolCall(store, logger, {
           tool: "rs_create_test_record",
           sessionId: extra.sessionId,
           ok: false,
@@ -223,14 +223,14 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
       const started = performance.now();
       const recordId = args.record_id;
       try {
-        const record = store.getTestRecord(recordId);
+        const record = await store.getTestRecord(recordId);
         if (record === null) {
           logger.warn("test record not found", {
             tool: "rs_get_test_record",
             session: shortId(extra.sessionId),
             record_id: recordId,
           });
-          logToolCall(store, logger, {
+          await logToolCall(store, logger, {
             tool: "rs_get_test_record",
             sessionId: extra.sessionId,
             ok: false,
@@ -246,7 +246,7 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
             true
           );
         }
-        logToolCall(store, logger, {
+        await logToolCall(store, logger, {
           tool: "rs_get_test_record",
           sessionId: extra.sessionId,
           ok: true,
@@ -261,7 +261,7 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
           session: shortId(extra.sessionId),
           error: errorText,
         });
-        logToolCall(store, logger, {
+        await logToolCall(store, logger, {
           tool: "rs_get_test_record",
           sessionId: extra.sessionId,
           ok: false,

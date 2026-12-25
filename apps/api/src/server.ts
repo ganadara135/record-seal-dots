@@ -16,7 +16,7 @@ import rateLimit from "@fastify/rate-limit";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { loadConfig, SERVER_NAME, SERVER_VERSION } from "./config.js";
-import { RecordStore } from "./db.js";
+import { createPool, RecordStore, runMigrations } from "./db/index.js";
 import { createLogger, safeErrorText, shortId } from "./log.js";
 import { createMcpServer } from "./mcp.js";
 
@@ -28,7 +28,8 @@ interface Session {
 
 const config = loadConfig();
 const logger = createLogger({ service: SERVER_NAME, version: SERVER_VERSION });
-const store = new RecordStore(config.dbPath);
+const pool = createPool(config.databaseUrl);
+const store = new RecordStore(pool);
 const sessions = new Map<string, Session>();
 
 async function createSession(clientIp: string): Promise<Session> {
@@ -148,7 +149,7 @@ async function main(): Promise<void> {
     async (_req, reply) => {
       let dbOk = true;
       try {
-        store.ping();
+        await store.ping();
       } catch {
         dbOk = false;
       }
@@ -314,7 +315,7 @@ async function main(): Promise<void> {
       logger.error("app close failed", { error: safeErrorText(err) });
     }
     try {
-      store.close();
+      await store.close();
     } catch (err) {
       logger.error("store close failed", { error: safeErrorText(err) });
     }
@@ -336,6 +337,16 @@ async function main(): Promise<void> {
   });
 
   try {
+    // 시작 시 마이그레이션 자동 실행(node-pg-migrate, advisory lock으로 동시 기동 직렬화)
+    // 후 DB 연결 확인 — 실패하면 리스닝 전에 종료한다.
+    await runMigrations(config.databaseUrl, logger);
+    await store.ping();
+  } catch (err) {
+    logger.error("database initialization failed", { error: safeErrorText(err) });
+    process.exit(1);
+  }
+
+  try {
     await app.listen({ host: config.host, port: config.port });
   } catch (err) {
     logger.error("server listen failed", { error: safeErrorText(err) });
@@ -347,7 +358,7 @@ async function main(): Promise<void> {
     port: config.port,
     mcp_endpoint: "/mcp",
     health_endpoint: "/healthz",
-    db_mode: config.dbPath === ":memory:" ? "memory" : "file",
+    db: "postgres",
     trust_proxy: config.trustProxy,
   });
 }
