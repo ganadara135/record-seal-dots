@@ -68,6 +68,12 @@ export class JwtTokenVerifier {
     if (typeof payload.exp === "number") {
       info.expiresAt = payload.exp;
     }
+    // principal 매핑(RS-D2)용 신원 클레임 — sub는 Keycloak 토큰의 표준 신원 식별자.
+    // 토큰 원문은 남기지 않고(위 파일 주석) 매핑에 필요한 최소 클레임만 싣는다.
+    // sub 누락 이례 케이스에는 clientId로 폴백(서비스 계정 토큰 형태).
+    info.extra = {
+      sub: typeof payload.sub === "string" ? payload.sub : clientId,
+    };
     return info;
   }
 }

@@ -582,3 +582,39 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
     (==now→DENY), 판정 순서 결정론, 해시 고정 벡터 2종+키정렬 안정성+민감도),
     contracts 8건(action type enum 정합 추가). **전체 49/49, typecheck 0**.
   - 해시 벡터는 독립 계산(node:crypto + 수동 canonical)으로 교차 검증.
+
+### 2026-12-26 — RS-D2 S2 완료: 집행 백엔드 (속기 18)
+
+- **migration 003**: requests.input_hash(멱등 payload 비교 — 결정 D-6) +
+  drafts 테이블 + **audit_events.details**(세분화 1건: PLAN §5.1 최소 모델에
+  없는 nullable 추가 — 거부 사유/사전기록 payload 재열람·digest 재계산 필요.
+  PLAN.md 본문은 수정이라기보다 최소 모델 위 보강이며 ADR-003 불변식 5 규칙 동일).
+- **identity 매핑 신설**(D1에는 없었음): 토큰 sub → principals(role='service'
+  lazy upsert) + agent_connections(UNIQUE, last_seen 갱신). verifier가
+  AuthInfo.extra.sub 노출(token 원문 로그 금지 원칙 유지). role 열은 D2에서
+  권한 판단 미사용(스코프 가드가 분리) — 의미 부여는 D4 Portal.
+- **repositories.ts**: Intent/Delegation/Request/Audit Repo + createRequestFlow
+  (단일 트랜잭션: delegation FOR UPDATE 스코핑 → fixture 로딩 → core 판정 →
+  RECEIVED INSERT → 등급 분기: L1 drafts+EXECUTED / L2 READY+pre_recorded /
+  L3 WAITING_ACK+pre_recorded / DENY→DENIED 행+request_denied audit).
+  멱등: 사전 조회 + 23505 캐치 → input_hash 비교(동일 replay / 다름 409).
+  audit prev_digest 체인 + verifyChain(digest 재계산 대조).
+- **Owner API**(rs.owner): intents/delegations/revoke(멱등)/requests 목록 +
+  **GET /api/owner/connections 추가 계약**(위임 등록 시 connection_id 확보
+  경로 — PLAN §6.2 "제안" 표 확장, Portal D4 재사용) + veto 501 유지(D3).
+- **Agent REST**(계획서 §6 S3에서 S2로 앞당김 — Owner 통합시험에
+  connection lazy 생성이 필요해 읽기 엔드포인트부터 필요): delegations 목록 /
+  requests 등록 / requests/:id 조회(소유 스코핑 404).
+  **DENIED 멱등 재전송 → 422 거부 재현**(200을 주면 level-non-null 출력
+  계약과 모순 — 결정론: 동일 입력 동일 결과).
+- contracts 세분화: RequestSummary.level/fixture_id nullable(DENIED 행),
+  OwnerConnectionSummarySchema 추가.
+- 시험: **delegation.test.mjs 20건**(D-1~D-15: 연결 lazy 생성, 위임 등록/
+  스코핑 404/철회 멱등, L1 EXECUTED+executed_at(audit 파생), L2 READY,
+  L3 WAITING_ACK, 멱등 replay/409, DENY 3종+DENIED 재전송, 스코핑 404,
+  역할 격리 403, owner 목록 level nullable, veto 501). 상대 검증(직전 등록분
+  포함)으로 반복 실행 안전 — **2회 연속 20/20**. auth.test I-5/I-5b 갱신
+  (501 스터브 → 200 구현). **통합 38/38, 단위 49/49, typecheck 0**.
+- 한계 기록: 두 principal 간 격리는 rs-test-client 단일 서비스 계정(sub 동일)
+  으로 재현 불가 — SQL 스코핑+랜덤 UUID 404로 검증, 이원화는 D4(rs-owner
+  서비스 계정 활성화)에서 보강. 만료 경계는 단위시험만(통합 60초 대기 제외).

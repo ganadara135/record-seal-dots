@@ -108,20 +108,23 @@ test("I-4: tool 토큰 → /api/owner/requests 403", async () => {
   assert.equal(res.status, 403);
 });
 
-test("I-5: owner 토큰 → /api/owner/requests 501 (스터브 — 계약만)", async () => {
+test("I-5: owner 토큰 → /api/owner/requests 200 (D2 구현 — 요청 목록)", async () => {
   const t = await tokenFor("rs.owner");
   const res = await fetch(`${API}/api/owner/requests`, {
     headers: { authorization: `Bearer ${t}` },
   });
-  assert.equal(res.status, 501);
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.ok(Array.isArray(body.requests), "requests 배열 아님");
 });
 
-test("I-5b: tool 토큰 → /api/agent/delegations 501 (스터브)", async () => {
+test("I-5b: tool 토큰 → /api/agent/delegations 200 (D2 구현 — 위임 목록)", async () => {
   const t = await tokenFor("rs.tools.read");
   const res = await fetch(`${API}/api/agent/delegations`, {
     headers: { authorization: `Bearer ${t}` },
   });
-  assert.equal(res.status, 501);
+  assert.equal(res.status, 200);
+  assert.ok(Array.isArray(await res.json()), "배열 아님");
 });
 
 test("I-5c: 비인증 → /api/agent/* 401", async () => {

@@ -21,7 +21,8 @@ import { loadConfig, SERVER_NAME, SERVER_VERSION } from "./config.js";
 import { createPool, RecordStore, runMigrations } from "./db/index.js";
 import { createLogger, safeErrorText, shortId } from "./log.js";
 import { createMcpServer } from "./mcp.js";
-import { registerStubRoutes } from "./routes/stubs.js";
+import { registerAgentRoutes } from "./routes/agent.js";
+import { registerOwnerRoutes } from "./routes/owner.js";
 
 interface Session {
   transport: StreamableHTTPServerTransport;
@@ -213,12 +214,14 @@ async function main(): Promise<void> {
   app.get("/.well-known/oauth-protected-resource", async () => protectedResourceMetadata());
   app.get("/.well-known/oauth-protected-resource/*", async () => protectedResourceMetadata());
 
-  // API 계약 스터브 (역할/스코프 가드 + 501) — D1 범위, 구현은 D2(agent)/D4(owner)
-  registerStubRoutes(app, {
+  // Agent/Owner REST (RS-D2 — D1 스터브 교체). 스코프 가드는 D1 미들웨어 재사용:
+  // agent = rs.tools.read/write, owner = rs.owner (Agent 토큰 403 거부).
+  registerAgentRoutes(app, {
+    pool,
     agentRead: authAgentRead,
     agentWrite: authAgentWrite,
-    owner: authOwner,
   });
+  registerOwnerRoutes(app, { pool, owner: authOwner });
 
   app.post("/mcp", { preHandler: authMcp }, async (req, reply) => {
     const ip = req.ip;

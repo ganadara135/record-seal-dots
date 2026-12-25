@@ -27,8 +27,9 @@ export const RequestSummarySchema = z.object({
   request_id: z.string(),
   action_type: ActionTypeSchema,
   target: z.string().nullable(),
-  fixture_id: z.string(),
-  level: ProtectionLevelSchema,
+  fixture_id: z.string().nullable(),
+  /** DENIED 행은 등급 미부여(null) — RS-D2 세분화: 계약은 nullable 허용. */
+  level: ProtectionLevelSchema.nullable(),
   status: RequestStatusSchema,
   created_at: z.string(),
   expires_at: z.string().nullable(),
@@ -79,6 +80,22 @@ export const POST_OWNER_REVOKE_RESPONSE = z.object({
 
 export const GET_OWNER_REQUESTS_RESPONSE = z.object({
   requests: z.array(RequestSummarySchema),
+});
+
+/**
+ * Owner 연결(connection) 조회 — RS-D2 추가 계약.
+ * PLAN §6.2는 "제안" 표이며, 위임 등록 시 connection_id 확보 경로가 없어
+ * 추가한다(Owner Portal D4에서도 동일 사용 — 연결 선택 UI).
+ */
+export const OwnerConnectionSummarySchema = z.object({
+  connection_id: z.string(),
+  auth_subject: z.string(),
+  active: z.boolean(),
+  created_at: z.string(),
+  last_seen_at: z.string().nullable(),
+});
+export const GET_OWNER_CONNECTIONS_RESPONSE = z.object({
+  connections: z.array(OwnerConnectionSummarySchema),
 });
 
 export const POST_OWNER_VETO_BODY = z.object({
