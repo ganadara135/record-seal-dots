@@ -105,3 +105,107 @@ export const POST_OWNER_VETO_RESPONSE = z.object({
   request_id: z.string(),
   status: z.literal("VETOED"),
 });
+
+/* ---------- Owner 읽기 API (RS-D4 S1 — 세부 계획서 §4.1) ---------- */
+
+/**
+ * Owner 위임 요약 — Delegations 화면 목록 행.
+ *철회·만료 포함 열람(감사 요건) + intent 설명 조인(PLAN §7 화면 1).
+ */
+export const OwnerDelegationSummarySchema = z.object({
+  delegation_id: z.string(),
+  intent_id: z.string(),
+  intent_description: z.string(),
+  connection_id: z.string(),
+  /** 계약은 배열 — D2는 단일 허용 수신처라 배열 1건으로 래핑(결정 D-4와 동일 규칙). */
+  allowed_recipients: z.array(z.string()),
+  actions: z.array(ActionTypeSchema),
+  valid_until: z.string(),
+  max_actions: z.number().int().positive().nullable(),
+  revoked: z.boolean(),
+  created_at: z.string(),
+});
+export type OwnerDelegationSummary = z.infer<typeof OwnerDelegationSummarySchema>;
+
+export const GET_OWNER_DELEGATIONS_RESPONSE = z.object({
+  delegations: z.array(OwnerDelegationSummarySchema),
+});
+
+/**
+ * 감사 이벤트 요약 — Audit 화면 체인 표시.
+ * details는 canonical JSON 원문(재열람·digest 재계산 가능 — 003), nullable.
+ */
+export const OwnerAuditEventSummarySchema = z.object({
+  event_id: z.string(),
+  event_type: z.string(),
+  actor: z.string(),
+  occurred_at: z.string(),
+  digest: z.string(),
+  prev_digest: z.string().nullable(),
+  details: z.string().nullable(),
+});
+export type OwnerAuditEventSummary = z.infer<typeof OwnerAuditEventSummarySchema>;
+
+/**
+ * 발송 이력 요약 — smtp_deliveries 행 투영(PLAN §7 화면 3).
+ * message_id = 수신 대조 증거(RS-T21). result는 접수 시점 값(미시도 null).
+ * 세분화: 계획서 초안의 "confirmed_at"은 실제 컬럼명 accepted_at으로 매핑.
+ */
+export const OwnerDeliverySummarySchema = z.object({
+  message_id: z.string(),
+  target: z.string(),
+  result: z.enum(["accepted", "rejected", "unknown"]).nullable(),
+  transport_mode: z.enum(["TEST_DOUBLE", "GMAIL_SMTP"]),
+  error_category: z.string().nullable(),
+  claimed_at: z.string(),
+  attempted_at: z.string().nullable(),
+  accepted_at: z.string().nullable(),
+});
+export type OwnerDeliverySummary = z.infer<typeof OwnerDeliverySummarySchema>;
+
+/**
+ * receipt 요약 — Witness ACK 증거(PLAN §7 화면 3).
+ * signature는 미포함 — 원문은 다운로드 엔드포인트(GET_OWNER_RECEIPT_RESPONSE).
+ */
+export const OwnerReceiptSummarySchema = z.object({
+  witness_id: z.string(),
+  action_hash: z.string(),
+  signed_at: z.string(),
+});
+export type OwnerReceiptSummary = z.infer<typeof OwnerReceiptSummarySchema>;
+
+/** 요청 상세 — Audit 화면(GET /api/owner/requests/:id). */
+export const GET_OWNER_REQUEST_DETAIL_RESPONSE = z.object({
+  request_id: z.string(),
+  action_type: ActionTypeSchema,
+  target: z.string().nullable(),
+  fixture_id: z.string().nullable(),
+  /** fixtures 조인 — DENIED(fixture_unknown) 행은 null. */
+  fixture_classification: DataClassificationSchema.nullable(),
+  level: ProtectionLevelSchema.nullable(),
+  status: RequestStatusSchema,
+  policy_version: z.string().nullable(),
+  action_hash: z.string(),
+  input_hash: z.string().nullable(),
+  created_at: z.string(),
+  expires_at: z.string().nullable(),
+  review_until: z.string().nullable(),
+  /** 감사 이벤트 파생 — draft_executed(L1) 또는 send_accepted(L2/L3 SMTP). */
+  executed_at: z.string().nullable(),
+  audit_events: z.array(OwnerAuditEventSummarySchema),
+  delivery: OwnerDeliverySummarySchema.nullable(),
+  receipt: OwnerReceiptSummarySchema.nullable(),
+});
+export type OwnerRequestDetail = z.infer<typeof GET_OWNER_REQUEST_DETAIL_RESPONSE>;
+
+/**
+ * receipt 원본 다운로드 — receipts 행 전체(signature 포함).
+ * tools/witness-verify.mjs CLI 입력 호환(D5 RS-T15/T21 대조 — PLAN §7 "증거 다운로드").
+ */
+export const GET_OWNER_RECEIPT_RESPONSE = z.object({
+  request_id: z.string(),
+  witness_id: z.string(),
+  action_hash: z.string(),
+  signed_at: z.string(),
+  signature: z.string(),
+});

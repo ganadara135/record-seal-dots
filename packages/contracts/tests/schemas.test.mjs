@@ -20,6 +20,13 @@ import {
   POST_OWNER_VETO_RESPONSE,
   GET_OWNER_REQUESTS_RESPONSE,
   RequestSummarySchema,
+  OwnerDelegationSummarySchema,
+  GET_OWNER_DELEGATIONS_RESPONSE,
+  OwnerAuditEventSummarySchema,
+  OwnerDeliverySummarySchema,
+  OwnerReceiptSummarySchema,
+  GET_OWNER_REQUEST_DETAIL_RESPONSE,
+  GET_OWNER_RECEIPT_RESPONSE,
 } from "../dist/index.js";
 
 test("states: enum 정합 (PLAN §5.2 상태 12종, §4.2 수준/분류)", () => {
@@ -229,5 +236,158 @@ test("REST 계약: owner 위임 등록·veto·감사 조회 샘플", () => {
       review_until: null,
     }).success,
     true
+  );
+});
+
+test("REST 계약: Owner 읽기 API (RS-D4 S1 — 위임 목록/상세/receipt)", () => {
+  const delegation = {
+    delegation_id: "3f2b6c1e-9b4a-4c7d-8e2f-1a2b3c4d5e6f",
+    intent_id: "3f2b6c1e-9b4a-4c7d-8e2f-1a2b3c4d5e6f",
+    intent_description: "RS-D4 시험 의도 (비민감 fixture)",
+    connection_id: "3f2b6c1e-9b4a-4c7d-8e2f-1a2b3c4d5e6f",
+    allowed_recipients: ["k.cod.hack@gmail.com"],
+    actions: ["create_draft", "send_test_email"],
+    valid_until: "2026-12-26T00:00:00.000Z",
+    max_actions: 3,
+    revoked: false,
+    created_at: "2026-12-26T00:00:00.000Z",
+  };
+  assert.equal(OwnerDelegationSummarySchema.safeParse(delegation).success, true);
+  // 철회 행 — revoked true + 만료 후라도 열람 가능(감사 요건)
+  assert.equal(
+    OwnerDelegationSummarySchema.safeParse({ ...delegation, revoked: true }).success,
+    true
+  );
+  // enum 외 행위 거부
+  assert.equal(
+    OwnerDelegationSummarySchema.safeParse({ ...delegation, actions: ["delete_everything"] }).success,
+    false
+  );
+  // revoked 불리언 아니면 거부
+  assert.equal(
+    OwnerDelegationSummarySchema.safeParse({ ...delegation, revoked: "yes" }).success,
+    false
+  );
+  assert.equal(
+    GET_OWNER_DELEGATIONS_RESPONSE.safeParse({ delegations: [delegation] }).success,
+    true
+  );
+  assert.equal(GET_OWNER_DELEGATIONS_RESPONSE.safeParse({ delegations: "x" }).success, false);
+
+  // 감사 이벤트 요약 — details nullable
+  const auditEvent = {
+    event_id: "3f2b6c1e-9b4a-4c7d-8e2f-1a2b3c4d5e6f",
+    event_type: "pre_recorded",
+    actor: "server",
+    occurred_at: "2026-12-26T00:00:00.000Z",
+    digest: "ab12",
+    prev_digest: null,
+    details: '{"level":"L3"}',
+  };
+  assert.equal(OwnerAuditEventSummarySchema.safeParse(auditEvent).success, true);
+  assert.equal(
+    OwnerAuditEventSummarySchema.safeParse({ ...auditEvent, details: null, prev_digest: "cd34" }).success,
+    true
+  );
+
+  // 발송 이력 요약 — result nullable(미시도), transport_mode enum
+  const delivery = {
+    message_id: "<3f2b6c1e-9b4a-4c7d-8e2f-1a2b3c4d5e6f@record-seal.test>",
+    target: "k.cod.hack@gmail.com",
+    result: "accepted",
+    transport_mode: "TEST_DOUBLE",
+    error_category: null,
+    claimed_at: "2026-12-26T00:00:00.000Z",
+    attempted_at: "2026-12-26T00:00:00.500Z",
+    accepted_at: "2026-12-26T00:00:01.000Z",
+  };
+  assert.equal(OwnerDeliverySummarySchema.safeParse(delivery).success, true);
+  assert.equal(
+    OwnerDeliverySummarySchema.safeParse({ ...delivery, result: null, accepted_at: null }).success,
+    true
+  );
+  assert.equal(
+    OwnerDeliverySummarySchema.safeParse({ ...delivery, transport_mode: "SENDMAIL" }).success,
+    false
+  );
+
+  // receipt 요약 — signature 미포함 필드. zod 기본 object는 unknown 키를
+  // 거부하지 않고 스트립한다 — 응답 shape는 라우트 조립이 보장(회귀는 단위 1건).
+  const receiptSummary = {
+    witness_id: "witness-1",
+    action_hash: "ab12",
+    signed_at: "2026-12-26T00:00:00.000Z",
+  };
+  assert.equal(OwnerReceiptSummarySchema.safeParse(receiptSummary).success, true);
+  const receiptWithSig = OwnerReceiptSummarySchema.safeParse({ ...receiptSummary, signature: "x" });
+  assert.equal(receiptWithSig.success, true);
+  assert.equal("signature" in (receiptWithSig.data ?? {}), false, "unknown 키 스트립 실패");
+
+  // 요청 상세 — L3 EXECUTED 전체 조합
+  const detail = {
+    request_id: "3f2b6c1e-9b4a-4c7d-8e2f-1a2b3c4d5e6f",
+    action_type: "send_test_email",
+    target: "k.cod.hack@gmail.com",
+    fixture_id: "RESTRICTED_FIXTURE_01",
+    fixture_classification: "RESTRICTED_FIXTURE",
+    level: "L3",
+    status: "EXECUTED",
+    policy_version: "rs-policy-v1",
+    action_hash: "ab12",
+    input_hash: "cd34",
+    created_at: "2026-12-26T00:00:00.000Z",
+    expires_at: "2026-12-26T00:30:00.000Z",
+    review_until: "2026-12-26T00:01:00.000Z",
+    executed_at: "2026-12-26T00:01:05.000Z",
+    audit_events: [auditEvent],
+    delivery,
+    receipt: {
+      witness_id: "witness-1",
+      action_hash: "ab12",
+      signed_at: "2026-12-26T00:00:00.000Z",
+    },
+  };
+  assert.equal(GET_OWNER_REQUEST_DETAIL_RESPONSE.safeParse(detail).success, true);
+  // DENIED 행 — level/fixture nullable 조합
+  assert.equal(
+    GET_OWNER_REQUEST_DETAIL_RESPONSE.safeParse({
+      ...detail,
+      level: null,
+      status: "DENIED",
+      fixture_id: null,
+      fixture_classification: null,
+      delivery: null,
+      receipt: null,
+      executed_at: null,
+      review_until: null,
+      audit_events: [],
+    }).success,
+    true
+  );
+  // status enum 외 거부
+  assert.equal(
+    GET_OWNER_REQUEST_DETAIL_RESPONSE.safeParse({ ...detail, status: "NOT_A_STATUS" }).success,
+    false
+  );
+
+  // receipt 다운로드 원본 — signature 필수
+  assert.equal(
+    GET_OWNER_RECEIPT_RESPONSE.safeParse({
+      request_id: "3f2b6c1e-9b4a-4c7d-8e2f-1a2b3c4d5e6f",
+      witness_id: "witness-1",
+      action_hash: "ab12",
+      signed_at: "2026-12-26T00:00:00.000Z",
+      signature: "base64...",
+    }).success,
+    true
+  );
+  assert.equal(
+    GET_OWNER_RECEIPT_RESPONSE.safeParse({
+      request_id: "3f2b6c1e-9b4a-4c7d-8e2f-1a2b3c4d5e6f",
+      witness_id: "witness-1",
+      action_hash: "ab12",
+      signed_at: "2026-12-26T00:00:00.000Z",
+    }).success,
+    false
   );
 });

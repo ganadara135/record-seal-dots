@@ -205,7 +205,7 @@ export function registerPolicyTools(server: McpServer, deps: PolicyToolDeps): vo
     {
       title: "Request an action",
       description:
-        "초안 저장(create_draft) 또는 테스트 이메일 발송 요청(send_test_email)을 등록합니다. 요청 등록만 수행하며 실행하지 않습니다 — 단일 허용 수신처, 서버에 등록된 고정 fixture만 가능합니다. " +
+        "초안 저장(create_draft) 또는 Gmail SMTP 테스트 이메일 발송 요청(send_test_email)을 등록합니다. 요청 등록만 수행하며 실행하지 않습니다 — 실제 발송은 Gmail SMTP 테스트 경로(단일 허용 수신처, 서버에 등록된 고정 fixture)로만 이루어집니다. " +
         "동일 idempotency_key와 동일 payload면 같은 request_id가 반환되고, payload가 다르면 충돌(idempotency_conflict)이 반환됩니다. " +
         "READY/WAITING_ACK는 접수·기록 상태일 뿐 발송 성공이 아닙니다. 거부(DENIED)는 isError로 반환되며 deny_reason에 사유 코드가 있습니다.",
       annotations: {

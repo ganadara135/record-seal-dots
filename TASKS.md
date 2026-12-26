@@ -40,7 +40,7 @@
 | D1-7 | 로컬 기동 + 권한 차단 시험(RS-T12 preview) + 플러그인 재등록/봉봉 재시험 | [완료] | 2026-12-25 — RS-T01/T02-GPT·DOTS PASS (TEST-REPORT-D1.md), cleanup 확인 2026-12-26 |
 | RS-D2 | Intent Registry, 위임, L0~L3 정책 Core, idempotency | [완료] — 2026-12-26 (TEST-REPORT-D2 로컬 게이트 PASS, 터널 미기동) |
 | RS-D3 | Witness ACK, 상태 전이, veto/철회, Gmail SMTP Executor (테스트 Double 우선) | [완료] — 2026-12-26 (TEST-REPORT-D3 로컬 게이트 PASS: 가짜 SMTP·자격증명 게이트·실행/차단/경쟁조건, 터널 미기동) |
-| RS-D4 | Owner/Agent Portal, MCP 도구 완성 | [진행] — 세부 계획서 v1.0 작성(2026-12-26), 승인 대기 |
+| RS-D4 | Owner/Agent Portal, MCP 도구 완성 | [진행] — 계획서 승인(2026-12-26), S1 완료, S2 대기 |
 | RS-ORB | Oracle Cloud Free Tier 이전 (D5 착수 전) — ADR-004 + 실행 런북 | [대기] — ADR-004 승인(2026-12-26), ORB-2~4 사용자 실행 대기 |
 | RS-D5 | 실제 봉봉 연결, 승인된 SMTP 실발송·거부 시나리오 | [대기] |
 | RS-D6 | 오류·호환성 보완, 실증 영상, 보안 정리 | [대기] |
@@ -75,14 +75,14 @@
 | ORB-3 | 코드/.env 전달 + 스택 배포 + 검증 + SMTP egress 실측 | [대기] | 런북 Phase 3~6 — 터널 기동은 외부 공개(사용자 승인) |
 | ORB-4 | 전환(cutover) + D5 준비 (플러그인 재등록·dots 재시험) | [대기] | 런북 Phase 7~8 — 로컬 볼륨 보존(down -v 금지), 단일 환경 원칙 |
 
-### RS-D4 세부 작업 (docs/RS-D4-Detailed-Plan-v1.0.md — 승인 대기)
+### RS-D4 세부 작업 (docs/RS-D4-Detailed-Plan-v1.0.md — 승인 2026-12-26)
 
 | ID | 작업 | 상태 | 비고 |
 |---|---|---|---|
-| D4-1 | 세부 계획서 작성 + 사용자 검토(결정 항목 1~5) | [진행] | 2026-12-26 작성, 승인 대기 |
-| D4-2 | S1: contracts 확장 + Owner 읽기 API 3종 + 도구 문구 보강 + 통합시험 | [대기] | owner-portal.test.mjs 신규 |
+| D4-1 | 세부 계획서 작성 + 사용자 검토(결정 항목 1~5) | [완료] | 2026-12-26 전체 승인(권장안 그대로) |
+| D4-2 | S1: contracts 확장 + Owner 읽기 API 3종 + 도구 문구 보강 + 통합시험 | [완료] | 2026-12-26 — 단위 79/79, 통합 80건(79 pass+1 skip), smoke 52/52, typecheck 0 |
 | D4-3 | S2: rs-owner public+PKCE 전환 + portal 앱(owner 화면) + 정적 호스팅 | [대기] | 게이트: ACAO 헤더 실측(R-1) |
-| D4-4 | S3: Agent Portal(rs-agent-web) + 이원화 격리 통합시험 | [대기] | 결정 5 승인 시 rs-second-client(.env 시크릿 추가) |
+| D4-4 | S3: Agent Portal(rs-agent-web) + 이원화 격리 통합시험 | [대기] | 결정 5 승인됨 — rs-second-client(.env 시크릿 추가 필요) |
 | D4-5 | S4: 전체 게이트 + 수동 브라우저 E2E + TEST-REPORT-D4 | [대기] | E2E는 사용자 실행(결정 4) |
 
 ## 이관 메모 (RS-D0 → RS-D1)

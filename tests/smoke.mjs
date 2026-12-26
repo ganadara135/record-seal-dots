@@ -197,6 +197,12 @@ async function main() {
     byName.rs_request_action?.annotations?.idempotentHint === true
   );
   check(
+    "rs_request_action description Gmail SMTP 문구 (PLAN §6.1)",
+    typeof byName.rs_request_action?.description === "string" &&
+      byName.rs_request_action.description.includes("Gmail SMTP"),
+    byName.rs_request_action?.description?.slice(0, 80)
+  );
+  check(
     "rs_get_request_status readOnlyHint",
     byName.rs_get_request_status?.annotations?.readOnlyHint === true
   );

@@ -6,13 +6,15 @@
  * principal 매핑: 토큰 sub → principals/agent_connections lazy upsert
  * (auth/identity.ts). 모든 조회는 principal/connection 범위 WHERE 포함.
  *
- * veto는 501 유지 — 검토시간/veto 집행은 D3 (계획서 §3 범위 경계).
+ * veto는 RS-D3 S4에 구현됨(commitVeto). RS-D4 S1에서 읽기 엔드포인트 3종
+ * (delegations 목록·requests/:id 상세·receipt 다운로드)을 추가한다.
  */
 
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { PoolClient } from "pg";
 import { POLICY_VERSION } from "@rs-dots/core";
 import {
+  GET_OWNER_REQUEST_DETAIL_RESPONSE,
   POST_OWNER_DELEGATIONS_BODY,
   POST_OWNER_INTENTS_BODY,
   POST_OWNER_VETO_BODY,
@@ -23,6 +25,7 @@ import {
   appendAudit,
   DelegationRepo,
   IntentRepo,
+  loadOwnerRequestDetail,
   RequestRepo,
 } from "../db/repositories.js";
 import { shortId } from "../log.js";
@@ -271,6 +274,135 @@ export function registerOwnerRoutes(app: FastifyInstance, deps: OwnerRouteDeps):
         expires_at: r.expires_at === null ? null : r.expires_at.toISOString(),
         review_until: r.review_until === null ? null : r.review_until.toISOString(),
       })),
+    });
+  });
+
+  // GET /api/owner/delegations — 본인 위임 목록 (RS-D4 S1, 철회·만료 포함)
+  app.get("/api/owner/delegations", { preHandler: owner }, async (req, reply) => {
+    const identity = await identityOf(req);
+    if (identity === undefined) {
+      await sendError(reply, 401, "unauthorized", "인증 정보가 없습니다.");
+      return;
+    }
+    const rows = await delegations.listByPrincipal(identity.principalId);
+    await reply.send({
+      delegations: rows.map((r) => ({
+        delegation_id: r.id,
+        intent_id: r.intent_id,
+        intent_description: r.intent_description,
+        connection_id: r.connection_id,
+        actions: r.action_set,
+        // 계약은 배열 — 단일 허용 수신처를 배열 1건으로 래핑(D2 결정 D-4 동일)
+        allowed_recipients: r.allowed_recipient === null ? [] : [r.allowed_recipient],
+        valid_until: r.expires_at.toISOString(),
+        max_actions: r.action_limit,
+        revoked: r.revoked_at !== null,
+        created_at: r.created_at.toISOString(),
+      })),
+    });
+  });
+
+  // GET /api/owner/requests/:id — 요청 상세 (RS-D4 S1: 감사 체인/delivery/receipt)
+  app.get("/api/owner/requests/:id", { preHandler: owner }, async (req, reply) => {
+    const identity = await identityOf(req);
+    if (identity === undefined) {
+      await sendError(reply, 401, "unauthorized", "인증 정보가 없습니다.");
+      return;
+    }
+    const params = UuidSchema.safeParse((req.params as { id?: string }).id);
+    if (!params.success) {
+      await sendError(reply, 400, "invalid_request", "request id가 UUID 형식이 아닙니다.");
+      return;
+    }
+    const detail = await loadOwnerRequestDetail(pool, params.data, identity.principalId);
+    if (detail === null) {
+      // 스코핑 실패 — 존재 비노출(404, ADR-003 불변식 3)
+      await sendError(reply, 404, "not_found", "요청을 찾을 수 없습니다.");
+      return;
+    }
+    const { request, fixtureClassification, auditEvents, delivery, receipt, executedAt } = detail;
+    const payload = {
+      request_id: request.id,
+      action_type: request.action_type,
+      target: request.target,
+      fixture_id: request.fixture_id,
+      fixture_classification: fixtureClassification,
+      level: request.level,
+      status: request.status,
+      policy_version: request.policy_version,
+      action_hash: request.action_hash,
+      input_hash: request.input_hash,
+      created_at: request.created_at.toISOString(),
+      expires_at: request.expires_at === null ? null : request.expires_at.toISOString(),
+      review_until: request.review_until === null ? null : request.review_until.toISOString(),
+      executed_at: executedAt,
+      audit_events: auditEvents.map((ev) => ({
+        event_id: ev.event_id,
+        event_type: ev.event_type,
+        actor: ev.actor,
+        occurred_at: ev.occurred_at.toISOString(),
+        digest: ev.digest,
+        prev_digest: ev.prev_digest,
+        details: ev.details,
+      })),
+      delivery:
+        delivery === null
+          ? null
+          : {
+              message_id: delivery.message_id,
+              target: delivery.target,
+              result: delivery.result,
+              transport_mode: delivery.transport_mode,
+              error_category: delivery.error_category,
+              claimed_at: delivery.claimed_at.toISOString(),
+              attempted_at:
+                delivery.attempted_at === null ? null : delivery.attempted_at.toISOString(),
+              accepted_at:
+                delivery.accepted_at === null ? null : delivery.accepted_at.toISOString(),
+            },
+      receipt:
+        receipt === null
+          ? null
+          : {
+              witness_id: receipt.witness_id,
+              action_hash: receipt.action_hash,
+              signed_at: receipt.signed_at.toISOString(),
+            },
+    };
+    // 계약 검증(응답 shape 회귀 방지) — 실패는 서버 버그이므로 500 (agent 라우트 동일 패턴)
+    const parsed = GET_OWNER_REQUEST_DETAIL_RESPONSE.safeParse(payload);
+    if (!parsed.success) {
+      req.log.error("owner request detail response contract violation");
+      await sendError(reply, 500, "internal_error", "응답 계약 검증에 실패했습니다.");
+      return;
+    }
+    await reply.send(payload);
+  });
+
+  // GET /api/owner/requests/:id/receipt — receipt 원본 다운로드 (RS-D4 S1)
+  // witness-verify CLI 입력 호환(D5 RS-T15/T21 대조 — PLAN §7 "증거 다운로드").
+  app.get("/api/owner/requests/:id/receipt", { preHandler: owner }, async (req, reply) => {
+    const identity = await identityOf(req);
+    if (identity === undefined) {
+      await sendError(reply, 401, "unauthorized", "인증 정보가 없습니다.");
+      return;
+    }
+    const params = UuidSchema.safeParse((req.params as { id?: string }).id);
+    if (!params.success) {
+      await sendError(reply, 400, "invalid_request", "request id가 UUID 형식이 아닙니다.");
+      return;
+    }
+    const row = await requests.findReceipt(params.data, identity.principalId);
+    if (row === null) {
+      await sendError(reply, 404, "not_found", "receipt를 찾을 수 없습니다.");
+      return;
+    }
+    await reply.send({
+      request_id: row.request_id,
+      witness_id: row.witness_id,
+      action_hash: row.action_hash,
+      signed_at: row.signed_at.toISOString(),
+      signature: row.signature,
     });
   });
 

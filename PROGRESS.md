@@ -855,3 +855,44 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
     최소 구현) ④ E2E 방식(권장: 수동 체크리스트+스크린샷 — Playwright 편차
     기록) ⑤ 이원화(권장: rs-second-client + .env 시크릿 1종 추가).
 - TASKS.md: RS-D4 행 [진행] + D4-1~D4-5 세부 작업.
+
+### 2026-12-26 — RS-D4 계획서 승인 + S1 완료 (속기 28)
+
+- 사용자 승인(결정 항목 1~5, 권장안 그대로): ① React+Vite 단일 앱(apps/portal)
+  + api same-origin 정적 호스팅 ② rs-owner public+PKCE S256 전환 ③ Agent Portal
+  최소 구현 포함 ④ 수동 E2E 체크리스트 ⑤ rs-second-client 이원화.
+- **S1 완료** — contracts 확장 + Owner 읽기 API + 통합시험:
+  - contracts: OwnerDelegationSummary(intent 조인·철회 포함), OwnerAuditEvent
+    Summary(details 재열람), OwnerDeliverySummary(세분화: 계획서 confirmed_at
+    → 실제 컬럼 accepted_at), OwnerReceiptSummary(signature 제외),
+    GET_OWNER_REQUEST_DETAIL_RESPONSE(감사 체인/delivery/receipt 조립),
+    GET_OWNER_RECEIPT_RESPONSE(witness-verify CLI 입력 호환).
+  - repositories: DelegationRepo.listByPrincipal(intent 조인+principal 스코핑),
+    RequestRepo.findDetailById/findDelivery/findReceipt/findFixtureClassification,
+    loadOwnerRequestDetail 조립기. executed_at 세분화: 상세는
+    draft_executed ?? send_accepted 파생 — agent 노출 executedAtFromAudit는
+    L1 전용 유지(M-7 계약 "L2 executed_at null" 고정, 회귀 방지).
+  - owner.ts 신규 3엔드포인트(모두 authOwner + 스코핑 404 존재 비노출):
+    GET /api/owner/delegations, GET /api/owner/requests/:id(응답 계약 검증
+    500 패턴 — agent 라우트 동일), GET /api/owner/requests/:id/receipt.
+  - tools-policy: rs_request_action description에 "Gmail SMTP 테스트 이메일
+    발송" 명시(PLAN §6.1 문구 요건) + smoke check 1건 신설(52번째).
+  - owner-portal.test.mjs 8건(OP-1~8): 연결 확보, 위임 목록(intent 설명
+    조인)·철회 포함, L1 상세(감사 체인 prev_digest 연결+executed_at+receipt
+    404), L2 실행 수렴→delivery(message_id 형식/result/transport_mode),
+    L3 REVIEW_WINDOW 수렴→receipt 대조(action_hash==)+다운로드+veto→
+    VETOED(veto_committed 감사 이벤트), 스코핑 404/400/agent 403, 목록 회귀.
+    세분화: action_hash "DB 일치" → API 교차 대조(receipt==detail)+형식
+    (d2-verify 독립 재계산은 S4 E2E 이관).
+  - 구현 중 수정 3건(기록): ① 단위시험 "signature 포함 거부" 단정 → zod
+    기본 object의 unknown 키 스트립 동작으로 교정 ② OP-4 감사 이벤트 수
+    (L1은 draft_executed 1건 — 생성 이벤트 없음) ③ OP-6 WAITING_ACK 조기
+    수렴으로 receipt 경로 미검증 경합 → REVIEW_WINDOW만 대기.
+- 게이트: typecheck 0(4패키지), 단위 **79/79**(api 18+contracts 9+core 52),
+  통합 **80건(79 pass+1 skip[T05-slow RS_TEST_SLOW 게이트], 0 fail)** —
+  db 9/auth 9/delegation 20/mcp-tools 10/owner-portal 8/executor-gates 7/
+  l3-execution 8(+1skip)/witness 8(/tmp 모드), smoke **52/52**.
+- api 이미지 리빌드+컨테이너 재기동 완료(볼륨 보존 — down -v 없음).
+- 다음 S2(D4-3): rs-owner public+PKCE 전환(bootstrap) + portal 워크스페이스
+  (React+Vite) + @fastify/static 호스팅 + Dockerfile 빌드 스테이지.
+  게이트: ACAO 헤더 실측(R-1) + 사용자 1차 브라우저 로그인.

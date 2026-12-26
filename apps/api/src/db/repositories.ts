@@ -255,6 +255,33 @@ export class DelegationRepo {
     );
     return res.rows;
   }
+
+  /**
+   * Owner 위임 목록 (RS-D4 S1 — GET /api/owner/delegations).
+   * intent 조인(스코핑 + 설명 표시), 철회·만료 포함(감사 열람 — PLAN §7 화면 1).
+   */
+  async listByPrincipal(
+    principalId: string,
+    limit = 200
+  ): Promise<OwnerDelegationListItem[]> {
+    const res = await this.pool.query<OwnerDelegationListItem>(
+      `SELECT d.id, d.intent_id, i.description AS intent_description,
+          d.connection_id, d.action_set, d.allowed_recipient, d.policy_version,
+          d.expires_at, d.action_limit, d.revoked_at, d.created_at
+       FROM delegations d
+       JOIN intents i ON i.id = d.intent_id
+       WHERE i.principal_id = $1
+       ORDER BY d.created_at DESC
+       LIMIT $2`,
+      [principalId, limit]
+    );
+    return res.rows;
+  }
+}
+
+/** Owner 위임 목록 행 — DelegationRow + intent 설명 (listByPrincipal 전용). */
+export interface OwnerDelegationListItem extends DelegationRow {
+  intent_description: string;
 }
 
 /* ---------- Request / Draft / Audit (트랜잭션client 주입) ---------- */
@@ -466,7 +493,9 @@ export class RequestRepo {
 
   /**
    * 실행 시각 — 감사 이벤트에서 파생 (requests에 executed_at 컬럼 없음, §5.1).
-   * D2: draft_executed(L1). D3: SMTP 접수 이벤트 추가 예정.
+   * D2: draft_executed(L1). agent 노출 엔드포인트(rs_get_request_status 등)는
+   * 이 파생만 사용한다 — M-7 계약("L2 executed_at null") 고정. Owner 상세는
+   * loadOwnerRequestDetail의 조립 파생(send_accepted 포함)을 쓴다(RS-D4 세분화).
    */
   async executedAtFromAudit(
     client: PoolClient | Pool,
@@ -481,6 +510,122 @@ export class RequestRepo {
     const row = res.rows[0];
     return row === undefined ? null : row.occurred_at.toISOString();
   }
+
+  /**
+   * Owner 요청 상세 행 (RS-D4 S1 — principal 스코핑, 밖이면 null→404).
+   * 목록(findOwnedById는 connection 스코핑)과 구분 — Owner는 principal 범위.
+   */
+  async findDetailById(id: string, principalId: string): Promise<RequestRow | null> {
+    const res = await this.pool.query<RequestRow>(
+      `SELECT ${REQUEST_COLUMNS} FROM requests
+       WHERE id = $1 AND principal_id = $2`,
+      [id, principalId]
+    );
+    return res.rows[0] ?? null;
+  }
+
+  /** 발송 이력 행 (smtp_deliveries — request_id PK, 없음 null). */
+  async findDelivery(requestId: string): Promise<DeliveryRow | null> {
+    const res = await this.pool.query<DeliveryRow>(
+      `SELECT request_id, target, message_id, claimed_at, attempted_at,
+          accepted_at, result, error_category, transport_mode
+       FROM smtp_deliveries WHERE request_id = $1`,
+      [requestId]
+    );
+    return res.rows[0] ?? null;
+  }
+
+  /**
+   * receipt 원본 행 (RS-D4 S1 — 다운로드 엔드포인트).
+   * requests 조인으로 principal 스코핑 — 타인 요청의 receipt는 null(404).
+   */
+  async findReceipt(requestId: string, principalId: string): Promise<ReceiptRow | null> {
+    const res = await this.pool.query<ReceiptRow>(
+      `SELECT rc.request_id, rc.witness_id, rc.action_hash, rc.signed_at, rc.signature
+       FROM receipts rc
+       JOIN requests r ON r.id = rc.request_id
+       WHERE rc.request_id = $1 AND r.principal_id = $2`,
+      [requestId, principalId]
+    );
+    return res.rows[0] ?? null;
+  }
+
+  /** fixture 분류 (Audit 화면 표시 — 미등록 fixture는 null). */
+  async findFixtureClassification(fixtureId: string): Promise<string | null> {
+    const res = await this.pool.query<{ data_classification: string }>(
+      `SELECT data_classification FROM fixtures WHERE id = $1`,
+      [fixtureId]
+    );
+    return res.rows[0]?.data_classification ?? null;
+  }
+}
+
+/* ---------- Owner 상세 조합 (RS-D4 S1 — 계획서 §4.2) ---------- */
+
+export interface DeliveryRow {
+  request_id: string;
+  target: string;
+  message_id: string;
+  claimed_at: Date;
+  attempted_at: Date | null;
+  accepted_at: Date | null;
+  result: "accepted" | "rejected" | "unknown" | null;
+  error_category: string | null;
+  transport_mode: "TEST_DOUBLE" | "GMAIL_SMTP";
+}
+
+export interface ReceiptRow {
+  request_id: string;
+  witness_id: string;
+  action_hash: string;
+  signed_at: Date;
+  signature: string;
+}
+
+export interface OwnerRequestDetail {
+  request: RequestRow;
+  fixtureClassification: string | null;
+  auditEvents: AuditEventRow[];
+  delivery: DeliveryRow | null;
+  receipt: ReceiptRow | null;
+  executedAt: string | null;
+}
+
+/**
+ * Owner 요청 상세 조합 — 스코핑 실패는 null(라우트 404 매핑, 존재 비노출).
+ * 조회만 수행(쓰기 없음) — 감사 체인/delivery/receipt를 증거 열람용으로 조립한다.
+ */
+export async function loadOwnerRequestDetail(
+  pool: Pool,
+  requestId: string,
+  principalId: string
+): Promise<OwnerRequestDetail | null> {
+  const requests = new RequestRepo(pool);
+  const request = await requests.findDetailById(requestId, principalId);
+  if (request === null) {
+    return null;
+  }
+  const [fixtureClassification, auditEvents, delivery, receipt] = await Promise.all([
+    request.fixture_id === null
+      ? Promise.resolve(null)
+      : requests.findFixtureClassification(request.fixture_id),
+    new AuditRepo(pool).listForRequest(requestId),
+    requests.findDelivery(requestId),
+    requests.findReceipt(requestId, principalId),
+  ]);
+  // executed_at 조립 파생 — draft_executed(L1) 또는 send_accepted(L2/L3 SMTP).
+  // agent 노출 엔드포인트(executedAtFromAudit, L1 전용)와 분리 — M-7 계약 고정.
+  const executedEvent = [...auditEvents]
+    .reverse()
+    .find((ev) => ev.event_type === "draft_executed" || ev.event_type === "send_accepted");
+  return {
+    request,
+    fixtureClassification,
+    auditEvents,
+    delivery,
+    receipt,
+    executedAt: executedEvent?.occurred_at.toISOString() ?? null,
+  };
 }
 
 /* ---------- 요청 생성 플로우 (계획서 §4.3 createRequestFlow) ---------- */
