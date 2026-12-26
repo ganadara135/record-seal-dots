@@ -795,3 +795,31 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
 - 게이트: typecheck 0, 단위 68/68, 통합 63건(61 pass+2 skip, 0 fail),
   T19 전용 run 7/7, smoke 48/48. worker 실동작 관측: 기동 즉시 잔존
   WAITING_ACK 2건 ACK→REVIEW_WINDOW(실 witness 연동 확인).
+
+### 2026-12-26 — Oracle Cloud 이전 결정 + ADR-004/배포 런북 작성 (속기 26)
+
+- 사용자 질문·결정:
+  - Gmail SMTP 정보 제공 시점 → **D5 실발송 시험 시작 시**로 확인. 지금은
+    불필요(TEST_DOUBLE 게이트로 D3 완료, `RS_SMTP_ENABLED` 기본 false가 오발송
+    물리 차단 — PLAN §6.3). D5 때 사용자가 앱 비밀번호를 생성해 VM `.env`에
+    직접 추가(OpenCode 열람 안 함), 실증 후 폐기.
+  - 외부 클라우드 = **Oracle Cloud Free Tier**, 이전 시점 = **D5 착수 전**
+    (RS-D4는 로컬 개발 유지).
+- Oracle 공식 문서 확인(2026-12-26): **2026-06-21 Always Free 정책 변경** —
+  A1 = 월 1,500 OCPU-hours + 9,000 GB-hours("상시 2 OCPU/12GB 등가", 기존
+  4/24에서 축소). 부트 볼륨 기본 50GB(블록 합계 200GB). **idle 회수**: 7일간
+  95th percentile CPU·네트워크·메모리(A1) 모두 <20% → 회수 가능. **포트 25
+  outbound 기본 차단** — 587/STARTTLS는 무영향(egress 실측은 런북 Phase 6).
+- 작성:
+  - `docs/ADR-004-DEPLOY-ORACLE.md` — A1.Flex 2 OCPU/12GB 단일 인스턴스 +
+    **터널 rs-d0 재사용**(인바운드 0, 대시보드/DNS 변경 0, 앱 설정 0 changes)
+    + 비밀 복사/재생성 + git archive zip+scp(remote push 금지 정합) + 데이터
+    fresh start + idle 회수 수인·재구축 런북. **제안 상태 — 확인 대기 4건**
+    (형상/비밀 전달/코드 전달/OS).
+  - `docs/DEPLOY-ORACLE-SETUP.md` — Phase 0~8 런북(VM 생성~D5 준비) + 재구축
+    런북 + cleanup. 전 단계 사용자 실행(VM 구성·비밀 전달·터널 기동 = 외부
+    공개). 스택 메모리 추정 1.5~2.5GB → 12GB 여유.
+- TASKS.md: RS-ORB 작업 행 추가(ORB-1 완료, ORB-2~4 대기/사용자 작업).
+- compose.yaml/Dockerfile 수정 없음 — 배포는 기존 스택의 위치만 이동.
+- **승인(2026-12-26)**: 사용자 확인 4건 전체(권장안 그대로 — 형상 2 OCPU/12GB,
+  비밀 복사, zip+scp, Ubuntu 24.04) → ADR-004 상태 "승인", 런북·TASKS 갱신.

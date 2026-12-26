@@ -41,6 +41,7 @@
 | RS-D2 | Intent Registry, 위임, L0~L3 정책 Core, idempotency | [완료] — 2026-12-26 (TEST-REPORT-D2 로컬 게이트 PASS, 터널 미기동) |
 | RS-D3 | Witness ACK, 상태 전이, veto/철회, Gmail SMTP Executor (테스트 Double 우선) | [완료] — 2026-12-26 (TEST-REPORT-D3 로컬 게이트 PASS: 가짜 SMTP·자격증명 게이트·실행/차단/경쟁조건, 터널 미기동) |
 | RS-D4 | Owner/Agent Portal, MCP 도구 완성 | [대기] |
+| RS-ORB | Oracle Cloud Free Tier 이전 (D5 착수 전) — ADR-004 + 실행 런북 | [대기] — ADR-004 승인(2026-12-26), ORB-2~4 사용자 실행 대기 |
 | RS-D5 | 실제 봉봉 연결, 승인된 SMTP 실발송·거부 시나리오 | [대기] |
 | RS-D6 | 오류·호환성 보완, 실증 영상, 보안 정리 | [대기] |
 
@@ -64,6 +65,15 @@
 | D3-4 | S3: worker(ACK 펌프·sweep·선점·전송·회수) + 실행 통합시험(RS-T04/05-fast/08/09/14/19) | [완료] | 2026-12-26 — 통합 63건(61 pass+2 skip), T19 전용 run 7/7, smoke 48/48 |
 | D3-5 | S4: veto 엔드포인트 + 경쟁조건(RS-T13) + GMAIL_SMTP 게이트(RS-T18) + T15/T20 | [완료] | 2026-12-26 — veto 3분면+멱등+404, CLI 변조 탐지, T20 구조+인젝션 차단, 단위 78/78, 통합 71건(70+1skip) |
 | D3-6 | S5: L3 실측 60초(RS_TEST_SLOW) + smoke 실행 경로 확장 + 전체 게이트 + TEST-REPORT-D3 | [완료] | 2026-12-26 — T05-slow 65.4s 권위 실측 PASS, smoke 51/51(실행 경로 3건), TEST-REPORT-D3 작성 |
+
+### RS-ORB 세부 작업 (docs/ADR-004-DEPLOY-ORACLE.md — 승인)
+
+| ID | 작업 | 상태 | 비고 |
+|---|---|---|---|
+| ORB-1 | ADR-004 + 배포 런북 작성 | [완료] | 2026-12-26 — docs/ADR-004-DEPLOY-ORACLE.md(승인), docs/DEPLOY-ORACLE-SETUP.md. 확인 4건: 형상 2 OCPU/12GB·비밀 복사·zip+scp·Ubuntu 24.04 |
+| ORB-2 | Oracle VM 생성 + Docker 설치 | [사용자 작업] | A1.Flex 2 OCPU/12GB 권장 — 런북 Phase 1~2 (인바운드는 SSH 22만 유지) |
+| ORB-3 | 코드/.env 전달 + 스택 배포 + 검증 + SMTP egress 실측 | [대기] | 런북 Phase 3~6 — 터널 기동은 외부 공개(사용자 승인) |
+| ORB-4 | 전환(cutover) + D5 준비 (플러그인 재등록·dots 재시험) | [대기] | 런북 Phase 7~8 — 로컬 볼륨 보존(down -v 금지), 단일 환경 원칙 |
 
 ## 이관 메모 (RS-D0 → RS-D1)
 
