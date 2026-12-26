@@ -6,11 +6,16 @@
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
-  constructor(status: number, code: string, message: string) {
+  /** 에러 봉투의 request_id (DENIED 등) — 표시용 선택 필드. */
+  readonly requestId?: string;
+  constructor(status: number, code: string, message: string, requestId?: string) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
+    if (requestId !== undefined) {
+      this.requestId = requestId;
+    }
   }
 }
 
@@ -35,11 +40,12 @@ export async function apiFetch<T>(path: string, token: string, init?: ApiRequest
     json = undefined;
   }
   if (!res.ok) {
-    const envelope = (json ?? {}) as { error?: unknown; message?: unknown };
+    const envelope = (json ?? {}) as { error?: unknown; message?: unknown; request_id?: unknown };
     const code = typeof envelope.error === "string" ? envelope.error : "error";
     const message =
       typeof envelope.message === "string" ? envelope.message : `HTTP ${res.status}`;
-    throw new ApiError(res.status, code, message);
+    const requestId = typeof envelope.request_id === "string" ? envelope.request_id : undefined;
+    throw new ApiError(res.status, code, message, requestId);
   }
   return json as T;
 }

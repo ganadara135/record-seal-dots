@@ -11,7 +11,10 @@
  *     - rs-owner: public + PKCE S256 + webOrigins "+" (Owner Portal 브라우저 로그인 —
  *       RS-D4 S2 confidential→public 전환. 브라우저 SPA는 client_secret 보관 불가,
  *       token endpoint CORS는 webOrigins에서 파생된 origin으로 허용)
+ *     - rs-agent-web: public + PKCE S256 (Agent Web Portal — RS-D4 S3, 경로 B 대체 접점)
  *     - rs-test-client: confidential + service account (권한 차단 통합시험 머신 토큰)
+ *     - rs-second-client: confidential + service account (이원화 격리 통합시험 제2
+ *       principal — RS-D4 S3. RS_SECOND_CLIENT_SECRET 미설정 시 생략 + 경고)
  *  5. 클라이언트 시크릿 주입 — 환경 변수에서 읽어서 사용, 절대 출력하지 않음
  *  6. audience mapper(rs-api) 부여, rs-test-client 스코프 배정(default: tools, optional: owner)
  *  7. MCP 커넥터(DCR) 호환 (S5 실측 + CoDNA/Keycloak 공식 문서 검증 방식):
@@ -35,6 +38,8 @@ const ADMIN_PASS = process.env.KC_BOOTSTRAP_ADMIN_PASSWORD;
 /** RS-D4 S2: rs-owner public 전환으로 시크릿 미사용 — .env/compose 호환을 위해 존재 확인만 유지. */
 const OWNER_SECRET = process.env.RS_OWNER_CLIENT_SECRET;
 const TEST_SECRET = process.env.RS_TEST_CLIENT_SECRET;
+/** RS-D4 S3: 이원화 격리 시험 클라이언트 — 미설정 시 rs-second-client 생성 생략 (경고). */
+const SECOND_SECRET = process.env.RS_SECOND_CLIENT_SECRET;
 const REALM = "rs-d0";
 const AUDIENCE = "rs-api";
 
@@ -497,6 +502,32 @@ async function main() {
   );
   await ensureAudienceMapper(rsAgentUuid);
 
+  // RS-D4 S3 — Agent Web Portal (경로 B 대체 접점, PLAN §2.2/§7):
+  // 브라우저 로그인(public+PKCE) — rs.tools.read/write default scope.
+  // Owner 스코프 미부여 → Owner API 403 (격리는 스코프 가드, ADR-003 불변식 2).
+  const rsAgentWebUuid = await upsertClient(
+    {
+      clientId: "rs-agent-web",
+      name: "Agent Portal (Web)",
+      description: "Agent Web Portal 브라우저 로그인 (RS-D4 S3)",
+      enabled: true,
+      publicClient: true,
+      standardFlowEnabled: true,
+      directAccessGrantsEnabled: false,
+      serviceAccountsEnabled: false,
+      redirectUris: [
+        "https://mcp.sas-security.site/portal/agent/callback",
+        "http://127.0.0.1:8787/portal/agent/callback",
+      ],
+      webOrigins: ["+"],
+      attributes: { "pkce.code.challenge.method": "S256" },
+    },
+    undefined,
+    ["rs.tools.read", "rs.tools.write"],
+    []
+  );
+  await ensureAudienceMapper(rsAgentWebUuid);
+
   const rsOwnerUuid = await upsertClient(
     {
       clientId: "rs-owner",
@@ -543,6 +574,33 @@ async function main() {
     ["rs.tools.read", "rs.tools.write", "rs.owner"]
   );
   await ensureAudienceMapper(rsTestUuid);
+
+  // RS-D4 S3 — rs-second-client: 이원화 격리 통합시험(isolation.test.mjs)용 제2
+  // principal. rs-test-client 패턴(service account, default 없음, 요청 기반 scope).
+  // 시크릿 미설정 시 생략(경고) — compose는 :- 기본값으로 기동은 계속된다.
+  if (SECOND_SECRET === undefined || SECOND_SECRET === "") {
+    console.warn(
+      "RS_SECOND_CLIENT_SECRET 미설정 — rs-second-client 생략 (이원화 격리 통합시험 전제)"
+    );
+  } else {
+    const rsSecondUuid = await upsertClient(
+      {
+        clientId: "rs-second-client",
+        name: "Isolation Test Client",
+        description: "이원화 격리 통합시험용 제2 principal 머신 토큰 (client_credentials)",
+        enabled: true,
+        publicClient: false,
+        standardFlowEnabled: false,
+        directAccessGrantsEnabled: false,
+        serviceAccountsEnabled: true,
+        redirectUris: [],
+      },
+      SECOND_SECRET,
+      [],
+      ["rs.tools.read", "rs.tools.write", "rs.owner"]
+    );
+    await ensureAudienceMapper(rsSecondUuid);
+  }
 
   console.log("kc-bootstrap complete (realm, client scopes, clients, audience mappers)");
 }

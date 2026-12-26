@@ -101,6 +101,13 @@ h3 {
   text-align: center;
 }
 
+.login-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  margin: 14px 0;
+}
+
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
