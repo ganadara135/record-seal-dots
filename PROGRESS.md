@@ -823,3 +823,35 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
 - compose.yaml/Dockerfile 수정 없음 — 배포는 기존 스택의 위치만 이동.
 - **승인(2026-12-26)**: 사용자 확인 4건 전체(권장안 그대로 — 형상 2 OCPU/12GB,
   비밀 복사, zip+scp, Ubuntu 24.04) → ADR-004 상태 "승인", 런북·TASKS 갱신.
+
+### 2026-12-26 — RS-D4 계획서 작성 (속기 27)
+
+- 사용자 지시 "D4 진행" → 관행대로 세부 계획서 우선 작성(승인 후 구현).
+- 조사: Owner/Agent REST 라우트 현행(veto 포함 완비), Keycloak 클라이언트
+  구성(rs-owner confidential·redirectUris 빈 배열), 메타데이터 라우트
+  (authorization_servers 공개 — Portal 인증 발견에 재사용), identity 매핑
+  (principal = 토큰 sub → Owner/Agent 동일 사용자면 단일 principal —
+  위임 바인딩 성립 조건을 계획서에 명시).
+- **CORS 실측(2026-12-26, 기동 스택)**: confidential 클라이언트(rs-test-client,
+  client_credentials)로 token endpoint 호출 시 `Access-Control-Allow-Origin:
+  null` — 브라우저 SPA 직접 토큰 교환 불가. Keycloak은 public client +
+  Web Origins일 때만 token endpoint CORS 허용(공식 문서/포럼 확인) →
+  계획서 결정 2(rs-owner public+PKCE S256+webOrigins `+` 전환)의 근거.
+  실패 시 BFF 폴백(리스크 R-1).
+- `docs/RS-D4-Detailed-Plan-v1.0.md` 작성:
+  - 목표: Owner Portal 3 화면(Delegations/Pending Actions+veto/Audit+증거
+    다운로드), Agent Portal 최소(경로 B 폴백), Owner 읽기 API 3종
+    (GET delegations·requests/:id 상세·receipt 다운로드), MCP 도구 완성도
+    점검(7/7 + 문구 "Gmail SMTP" 보강), **이원화 격리 보강**(D2 이관 메모
+    이행 — 제2 principal 통합시험).
+  - 기술 결정 9건(D-1~D-9): React+Vite 단일 앱(apps/portal) + api same-origin
+    정적 호스팅(/portal prefix, compose 무변경), rs-owner public 전환,
+    메타데이터 기반 인증 발견(설정 0), 토큰 메모리 전용 저장, Bearer=CSRF
+    공격면 부재 문서화, Keycloak SSO 공유 한계 기록(통제는 서버 스코프).
+  - 단계 S1~S4 + 시험 계획(contracts 단위/owner-portal 통합 7종/isolation/
+    수동 E2E 체크리스트 8단계/도구 시험) + 리스크 7건.
+  - **사용자 결정 항목 5건(승인 대기)**: ① Portal 스택/호스팅(권장: React+Vite
+    단일 앱) ② rs-owner 전환(권장: public+PKCE) ③ Agent Portal 포함(권장:
+    최소 구현) ④ E2E 방식(권장: 수동 체크리스트+스크린샷 — Playwright 편차
+    기록) ⑤ 이원화(권장: rs-second-client + .env 시크릿 1종 추가).
+- TASKS.md: RS-D4 행 [진행] + D4-1~D4-5 세부 작업.
