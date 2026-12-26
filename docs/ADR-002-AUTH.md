@@ -35,7 +35,7 @@
 | 클라이언트 | 용도 | grant | scope | 비고 |
 |---|---|---|---|---|
 | `rs-agent` | ChatGPT MCP 커넥터 | authorization code + PKCE | `rs.tools.read`, `rs.tools.write` | audience: api. write 스코프의 실제 도구(rs_request_action)는 D2 |
-| `rs-owner` | Owner Portal 로그인 (D4) | authorization code | `rs.owner` | Agent 토큰은 Owner API 거부(PLAN.md §6.2) |
+| `rs-owner` | Owner Portal 로그인 (D4) | authorization code + **PKCE S256 (public — D4 S2 전환)** | `rs.owner` | Agent 토큰은 Owner API 거부(PLAN.md §6.2). 브라우저 SPA는 secret 보관 불가 — "D4 S2 보강" 참조 |
 
 - OAuth subject → server-side mapping으로 principal 식별(봉봉 신원 비신뢰 —
   PLAN.md §4.1). agent_connections.row에 연결 이력 기록.
@@ -109,3 +109,30 @@ PROGRESS.md 속기 13~16):
 3. **Keycloak 리소스 = 설계 추정치 범위 내** — compose 헬스체크
    (service_healthy)로 api 기동 순서 제어, 5시간+ 안정 가동 확인.
    memory 제한 미설정이나 호스트 여유 범위에서 정상.
+
+## D4 S2 보강 (2026-12-26 — rs-owner public 전환 + Portal 로그인 실측)
+
+RS-D4(Owner Portal) 구현 과정에서 §2 표의 rs-owner 행을 전환했다. 실측 기록:
+
+1. **confidential → public + PKCE S256 전환** (bootstrap.mjs 멱등 동기화):
+   브라우저 SPA는 client_secret을 보관할 수 없다(OAuth 2.1 public client).
+   redirectUris: `https://mcp.sas-security.site/portal/owner/callback` +
+   `http://127.0.0.1:8787/portal/owner/callback`(로컬 루프백 — 터널 없이
+   정적 호스팅만 확인할 때). 잔존 시크릿은 제거(clearClientSecret — 멱등).
+2. **webOrigins `+` = token endpoint CORS 실측 통과** (RS-D4 계획서 R-1 해소):
+   Keycloak은 클라이언트 webOrigins 기준으로 `Access-Control-Allow-Origin`을
+   부여하고 `+`는 redirect URI의 origin에서 파생한다. 실측(2026-12-26,
+   가짜 code 400 응답에도 헤더 확인):
+   - Origin `https://mcp.sas-security.site` → ACAO 부여
+   - Origin `http://127.0.0.1:8787` → ACAO 부여
+   - Origin `https://evil.example.com` → ACAO 없음 (무관 origin 거부)
+   전환 전(confidential)에는 ACAO가 null이었다 — 브라우저 직접 토큰 교환이
+   불가능했기에 public 전환이 결정 D-3였다.
+3. **격리 유지**: rs-owner의 default client scope는 `rs.owner` 단독
+   (rs-test-client 패턴 — realm default 제거 동기화) → owner 브라우저 토큰에
+   rs.tools.* 미포함 → /mcp·Agent API는 계속 403. Agent 토큰 → Owner API 403도
+   불변 (auth.test I-3 9/9 pass).
+4. **CSRF**: Portal은 Bearer 헤더 방식(쿠키 기반 인증 없음) → CSRF 공격면
+   부재 (RS-D4 계획서 D-9 — PLAN §6.2 "CSRF 보호" 요건의 충족 방식 문서화).
+5. `.env`의 RS_OWNER_CLIENT_SECRET은 전환 후 미사용 — .env/compose 호환을
+   위해 보존 (D6 cleanup에서 제거 검토).

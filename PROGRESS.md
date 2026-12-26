@@ -896,3 +896,48 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
 - 다음 S2(D4-3): rs-owner public+PKCE 전환(bootstrap) + portal 워크스페이스
   (React+Vite) + @fastify/static 호스팅 + Dockerfile 빌드 스테이지.
   게이트: ACAO 헤더 실측(R-1) + 사용자 1차 브라우저 로그인.
+
+### 2026-12-26 — RS-D4 S2 완료: Portal 앱 + rs-owner public 전환 (속기 29)
+
+- apps/portal 신규 워크스페이스 (React 19 + Vite 6 — 의존성 최소화: 라우터
+  라이브러리 없음, WebCrypto PKCE, same-origin 상대 경로):
+  - 인증: 메타데이터(authorization_servers) discovery → OIDC discovery →
+    authorize(PKCE S256+state) → token 교환(webOrigins "+" CORS) → 토큰
+    메모리만(D-8). PKCE verifier/state만 sessionStorage(왕복 필요·1회용),
+    callback의 code/state는 replaceState 제거.
+  - Owner 3화면(PLAN §7): Delegations(목록/등록 폼 intent→delegation/철회),
+    Pending Actions(WAITING_ACK/REVIEW_WINDOW/READY 카드 + 검토시간
+    카운트다운 + veto — 409 veto_too_late 서버 문구 표시), Audit(목록→상세:
+    감사 체인 prev_digest/delivery/receipt 요약 + receipt 원본 다운로드).
+- server.ts: @fastify/static /portal prefix + SPA fallback(GET/HEAD만 —
+  POST /portal은 404), dist 부재 시 등록 생략(로그만). PORTAL_DIST_DIR 선택
+  env(기본 apps/portal/dist). compose 무변경.
+- bootstrap.mjs: rs-owner public+PKCE S256+webOrigins ["+"]+redirectUris 2종
+  (공개 hostname + 127.0.0.1:8787), upsertClient webOrigins 동기화 추가,
+  clearClientSecret 일회성 시크릿 제거(멱등). ADR-002 "D4 S2 보강" 절 +
+  .env.example 주석(RS_OWNER_CLIENT_SECRET 미사용/보존).
+- Dockerfile: portal 빌드를 기존 build 스테이지에 통합(매니페스트 우선 복사
+  패턴 유지) — 빌드 체인 contracts→core→api→portal→prune. runtime은
+  apps 전체 복사 기존 패턴으로 /app/apps/portal/dist 포함. 루트 build
+  스크립트에 portal 추가.
+- 실측(게이트):
+  - typecheck 0(5패키지 — portal strict 포함), vite build 472ms, 단위 79/79
+  - **ACAO 실측(R-1 해소)**: Origin https://mcp.sas-security.site·
+    http://127.0.0.1:8787 → ACAO 부여, https://evil.example.com → ACAO 없음.
+    (가짜 code 400 응답에도 헤더 확인 — web-origins 메커니즘 동작)
+  - 구조 검증(admin API): publicClient=true, pkce S256, webOrigins ["+"],
+    redirectUris 2종, secret null, default scopes [rs.owner] 단독
+  - 정적 호스팅: /portal/ 200 html, /portal/owner/callback fallback 200,
+    JS asset 200, /foo 404(기본 유지), healthz/root 정상
+  - 회귀: smoke **52/52**, auth **9/9**(I-3 격리 유지), delegation **20/20**,
+    mcp-tools **10/10**, owner-portal **8/8**
+- 관측: lockfile 변경으로 witness 이미지 재빌드·컨테이너 재생성(코드 무변경,
+  healthy). esbuild install-script 경고는 npm 정책 안내 — optional 플랫폼
+  의존성(@esbuild/win32-x64, linux)으로 빌드 무영향(호스트+Docker 확인).
+- 잔여(사용자): **1차 브라우저 로그인** — 터널 기동 필요(브라우저가
+  auth.sas-security.site 도달). https://mcp.sas-security.site/portal/ → Owner
+  로그인 → Keycloak 로그인(기존 rs-owner-demo 또는 신규 사용자) → 3화면 확인.
+  상기: 위임 바인딩은 ChatGPT/dots 로그인과 **동일 Keycloak 계정** 필요
+  (단일 principal — 계획서 조사 메모).
+- 다음 S3(D4-4): rs-agent-web 클라이언트 + Agent 화면(scope/요청 생성/상태
+  조회) + rs-second-client 이원화 격리 통합시험(.env 시크릿 1종 사용자 추가).
