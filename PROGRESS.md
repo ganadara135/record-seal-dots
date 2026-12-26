@@ -971,3 +971,24 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
   (생성: `node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"`
   — URL-safe hex) ② 스택 재시작(kc-bootstrap이 rs-second-client 생성) ③
   isolation.test.mjs 실행 → S3 완료 판정.
+
+### 2026-12-27 — RS-D4 S3 완료: 이원화 격리 통합시험 8/8 (속기 31)
+
+- 사용자가 `.env`에 RS_SECOND_CLIENT_SECRET 추가(직접 생성 — OpenCode 열람
+  안 함) → 스택 재시작, kc-bootstrap이 rs-second-client 생성(+audience
+  mapper) 확인.
+- isolation.test.mjs **8/8 pass — 2회 연속**(반복 실행 안전):
+  - ISO-1 A/B 연결 분리(다른 sub → 다른 principal/connection)
+  - ISO-2 A 긍정 데이터(위임 + L1 EXECUTED)
+  - ISO-3 B 위임/요청 목록에 A 리소스 비노출(principal 스코핑)
+  - ISO-4 B가 A의 intent/connection으로 위임 등록 → 404(존재 비노출)
+  - ISO-5 B의 A 요청 상세/receipt/veto 접근 → 전부 404 + B 시도 후 A 데이터
+    온전(상태 무변화 — veto 유출 없음)
+  - ISO-6 B agent 토큰으로 A 요청 조회 → 404(connection 스코핑)
+  - ISO-7/8 양수 통제(B 자기 흐름 200 / A 자기 상세 200)
+- **D2 이관 메모 해소** — "두 principal 간 격리는 rs-test-client 단일 서비스
+  계정으로 재현 불가" → rs-second-client(제2 principal)로 결정론적 이행.
+  ADR-002 §2 표에 rs-second-client 행 기록(속기 30 커밋).
+- **RS-D4 S3 완료.** 잔여: S4(D4-5) — 전체 게이트 재실행 + 수동 브라우저
+  E2E(사용자, 계획서 §6 체크리스트 8단계 + d2-verify 독립 재계산) +
+  TEST-REPORT-D4 + RS-D4 판정.
