@@ -8,21 +8,28 @@ WORKDIR /app
 # — npm ci는 lockfile의 전체 워크스페이스(apps/witness 포함) 검증을 위해
 #   매니페스트 복사가 필요하다 (RS-D3: witness는 별도 이미지로 빌드되지만
 #   lockfile 정합성 때문에 여기에서도 매니페스트만 복사한다).
+#   RS-D4 S2: apps/portal(React+Vite) 매니페스트 추가 — api 이미지가
+#   portal dist를 함께 포함한다 (same-origin 정적 호스팅, compose 무변경).
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/
 COPY apps/witness/package.json apps/witness/
+COPY apps/portal/package.json apps/portal/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/core/package.json packages/core/
 RUN npm ci --ignore-scripts
 COPY tsconfig.base.json ./
 COPY apps/api/tsconfig.json apps/api/
+COPY apps/portal/tsconfig.json apps/portal/
 COPY packages/contracts/tsconfig.json packages/contracts/
 COPY packages/core/tsconfig.json packages/core/
 COPY packages/contracts/src packages/contracts/src
 COPY packages/core/src packages/core/src
 COPY apps/api/src apps/api/src
-# api 이미지는 contracts → core → api만 빌드한다 (witness는 Dockerfile.witness).
-RUN npm run build -w @rs-dots/contracts && npm run build -w @rs-dots/core && npm run build -w @rs-dots/api && npm prune --omit=dev
+COPY apps/portal/index.html apps/portal/
+COPY apps/portal/vite.config.ts apps/portal/
+COPY apps/portal/src apps/portal/src
+# api 이미지는 contracts → core → api → portal만 빌드한다 (witness는 Dockerfile.witness).
+RUN npm run build -w @rs-dots/contracts && npm run build -w @rs-dots/core && npm run build -w @rs-dots/api && npm run build -w @rs-dots/portal && npm prune --omit=dev
 
 FROM node:26-bookworm-slim AS runtime
 ENV NODE_ENV=production

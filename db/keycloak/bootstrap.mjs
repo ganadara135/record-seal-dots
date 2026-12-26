@@ -8,7 +8,9 @@
  *  3. client scope 생성: rs.tools.read / rs.tools.write / rs.owner
  *  4. 클라이언트 생성/동기화:
  *     - rs-agent: public + PKCE S256 (ChatGPT MCP 커넥터 — redirect URI는 S5 실측 후 등록)
- *     - rs-owner: confidential (Owner Portal, D4)
+ *     - rs-owner: public + PKCE S256 + webOrigins "+" (Owner Portal 브라우저 로그인 —
+ *       RS-D4 S2 confidential→public 전환. 브라우저 SPA는 client_secret 보관 불가,
+ *       token endpoint CORS는 webOrigins에서 파생된 origin으로 허용)
  *     - rs-test-client: confidential + service account (권한 차단 통합시험 머신 토큰)
  *  5. 클라이언트 시크릿 주입 — 환경 변수에서 읽어서 사용, 절대 출력하지 않음
  *  6. audience mapper(rs-api) 부여, rs-test-client 스코프 배정(default: tools, optional: owner)
@@ -30,6 +32,7 @@ import { readFile } from "node:fs/promises";
 const KC_INTERNAL = (process.env.KEYCLOAK_INTERNAL_URL ?? "http://keycloak:8080").replace(/\/$/, "");
 const ADMIN_USER = process.env.KC_BOOTSTRAP_ADMIN_USERNAME ?? "admin";
 const ADMIN_PASS = process.env.KC_BOOTSTRAP_ADMIN_PASSWORD;
+/** RS-D4 S2: rs-owner public 전환으로 시크릿 미사용 — .env/compose 호환을 위해 존재 확인만 유지. */
 const OWNER_SECRET = process.env.RS_OWNER_CLIENT_SECRET;
 const TEST_SECRET = process.env.RS_TEST_CLIENT_SECRET;
 const REALM = "rs-d0";
@@ -325,6 +328,23 @@ async function ensureAudienceMapper(clientUuid) {
   console.log(`audience mapper(${AUDIENCE}) added`);
 }
 
+/**
+ * 클라이언트 시크릿 제거 (RS-D4 S2 — public 전환 일회성 정리).
+ * 시크릿이 없으면 no-op (멱등). PUT은 전체 교체 의미론 — 현재 표현 조회 후 수정.
+ */
+async function clearClientSecret(clientUuid) {
+  const cur = await getJson(`/admin/realms/${REALM}/clients/${clientUuid}`);
+  if (cur.json === undefined || cur.json.secret === null || cur.json.secret === undefined) {
+    return;
+  }
+  cur.json.secret = null;
+  const res = await call("PUT", `/admin/realms/${REALM}/clients/${clientUuid}`, cur.json);
+  if (!res.ok) {
+    throw new Error(`시크릿 제거 실패 ${clientUuid}: ${res.status} ${(await res.text()).slice(0, 200)}`);
+  }
+  console.log(`client ${clientUuid} secret cleared (public 전환)`);
+}
+
 async function upsertClient(def, secret, defaultScopes, optionalScopes) {
   const search = await getJson(`/admin/realms/${REALM}/clients?clientId=${encodeURIComponent(def.clientId)}`);
   const list = search.json ?? [];
@@ -357,6 +377,11 @@ async function upsertClient(def, secret, defaultScopes, optionalScopes) {
   rep.directAccessGrantsEnabled = def.directAccessGrantsEnabled ?? false;
   rep.redirectUris = def.redirectUris ?? [];
   rep.attributes = { ...(rep.attributes ?? {}), ...(def.attributes ?? {}) };
+  // webOrigins 동기화 (RS-D4 S2 — token endpoint CORS: public 클라이언트의
+  // 브라우저 토큰 교환에서 ACAO 허용 origin 결정). 미지정 시 기존 값 보존.
+  if (def.webOrigins !== undefined) {
+    rep.webOrigins = def.webOrigins;
+  }
   const ur = await call("PUT", `/admin/realms/${REALM}/clients/${clientUuid}`, rep);
   if (!ur.ok) {
     throw new Error(`client ${def.clientId} 동기화 실패: ${ur.status} ${(await ur.text()).slice(0, 300)}`);
@@ -476,19 +501,28 @@ async function main() {
     {
       clientId: "rs-owner",
       name: "Owner Portal",
-      description: "Owner Portal 로그인 (D4)",
+      description: "Owner Portal 브라우저 로그인 (RS-D4 S2 — public + PKCE S256)",
       enabled: true,
-      publicClient: false,
+      publicClient: true,
       standardFlowEnabled: true,
       directAccessGrantsEnabled: false,
       serviceAccountsEnabled: false,
-      redirectUris: [],
+      // 공개 origin(터널) + 로컬 루프백(터널 없는 정적 호스팅 확인) — Portal SPA callback
+      redirectUris: [
+        "https://mcp.sas-security.site/portal/owner/callback",
+        "http://127.0.0.1:8787/portal/owner/callback",
+      ],
+      // "+" = redirect URI origin에서 파생 (token endpoint CORS ACAO — 계획서 D-3/R-1)
+      webOrigins: ["+"],
+      attributes: { "pkce.code.challenge.method": "S256" },
     },
-    OWNER_SECRET,
+    undefined, // 시크릿 미사용 (public client) — OWNER_SECRET은 .env 호환 확인용
     ["rs.owner"],
     []
   );
   await ensureAudienceMapper(rsOwnerUuid);
+  // 일회성: confidential 시절 잔존 시크릿 제거 (혼동/오용 방지)
+  await clearClientSecret(rsOwnerUuid);
 
   // rs-test-client: default 스코프 없음 — scope 파라미터로 요청한 스코프만 발급.
   // (default가 있으면 항상 토큰에 포함되어 owner 전용 토큰 시험(I-3)이 격리되지 않는다.)

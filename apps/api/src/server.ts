@@ -11,8 +11,11 @@
  */
 
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import Fastify from "fastify";
 import rateLimit from "@fastify/rate-limit";
+import fastifyStatic from "@fastify/static";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { makeAuthHook } from "./auth/middleware.js";
@@ -223,6 +226,39 @@ async function main(): Promise<void> {
     agentWrite: authAgentWrite,
   });
   registerOwnerRoutes(app, { pool, owner: authOwner });
+
+  // RS-D4 S2 — Owner/Agent Portal 정적 호스팅 (same-origin /portal prefix, 계획서 §4.5).
+  // - dist 부재 시 등록 생략 (portal 미빌드 환경 — /portal/*는 404, API 무영향).
+  // - SPA fallback: /portal 아래 비파일 경로는 notFound 핸들러가 index.html 반환
+  //   (Keycloak callback 등 딥링크 — GET/HEAD만). 기존 라우트(/api, /mcp,
+  //   /.well-known, /healthz)와 prefix가 겹치지 않는다.
+  // - 토큰 저장/인증은 Portal 클라이언트 측 (D-8 메모리, D-9 Bearer) — 정적 호스팅은
+  //   공개 파일이며 데이터 접근은 모두 /api/owner/* 스코프 가드 경유.
+  const portalDistDir =
+    process.env.PORTAL_DIST_DIR ?? resolve(process.cwd(), "apps/portal/dist");
+  if (existsSync(resolve(portalDistDir, "index.html"))) {
+    await app.register(fastifyStatic, {
+      root: portalDistDir,
+      prefix: "/portal/",
+      index: ["index.html"],
+    });
+    app.setNotFoundHandler(async (req, reply) => {
+      const url = req.raw.url ?? "";
+      const isPortalGet =
+        (req.method === "GET" || req.method === "HEAD") &&
+        (url === "/portal" || url.startsWith("/portal/"));
+      if (isPortalGet) {
+        await reply.sendFile("index.html");
+        return;
+      }
+      await reply
+        .code(404)
+        .send({ message: "Route not found", error: "Not Found", statusCode: 404 });
+    });
+    logger.info("portal static hosting enabled", { dir: portalDistDir });
+  } else {
+    logger.info("portal static hosting disabled (dist not found)", { dir: portalDistDir });
+  }
 
   app.post("/mcp", { preHandler: authMcp }, async (req, reply) => {
     const ip = req.ip;

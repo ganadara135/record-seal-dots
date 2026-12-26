@@ -12,7 +12,7 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run build -w @rs-dots/contracts && npm run build -w @rs-dots/core && npm run build -w @rs-dots/witness && npm run build -w @rs-dots/api",
+    "build": "npm run build -w @rs-dots/contracts && npm run build -w @rs-dots/core && npm run build -w @rs-dots/witness && npm run build -w @rs-dots/api && npm run build -w @rs-dots/portal",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "dev": "npm run dev -w @rs-dots/api",
     "start": "node apps/api/dist/server.js",
