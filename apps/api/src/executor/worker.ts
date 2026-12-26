@@ -41,6 +41,9 @@ export interface WorkerConfig {
   sendingGraceMs: number;
   smtpTransportMode: "TEST_DOUBLE" | "GMAIL_SMTP";
   testDoubleMode: "accept" | "reject" | "ambiguous" | "crash";
+  /** GMAIL_SMTP 게이트 (RS-T18) — false 기본이면 발송권 소모 없이 FAILED. */
+  smtpEnabled?: boolean;
+  gmail?: { host: string; port: number; user: string; pass: string };
 }
 
 export interface WorkerDeps {
@@ -79,6 +82,8 @@ export function startWorker(deps: WorkerDeps): WorkerHandle {
   const transportOrError = createTransport({
     mode: config.smtpTransportMode,
     testDoubleMode: config.testDoubleMode,
+    smtpEnabled: config.smtpEnabled,
+    gmail: config.gmail,
   });
   const transport: Transport | null =
     "configError" in transportOrError ? null : transportOrError;

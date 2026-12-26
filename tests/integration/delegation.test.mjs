@@ -439,12 +439,25 @@ test("D-14: owner GET /api/owner/requests — 생성 요청+DENIED 행 포함, l
   }
 });
 
-/* ---------- D-15: veto는 D3 (501 유지) ---------- */
+/* ---------- D-15: veto (RS-D3 S4 구현 — D2-era 501 기대값 교체) ---------- */
 
-test("D-15: owner veto → 501 (D3 구현 대기)", async () => {
+test("D-15: owner veto → 200 VETOED + 상태 반영 (D3 구현)", async () => {
   const res = await api("POST", `/api/owner/requests/${requestIds.L3}/veto`, {
     token: await OWNER_TOKEN(),
-    body: { reason: "시험" },
+    body: { reason: "RS-D2 회귀시험 veto" },
   });
-  assert.equal(res.status, 501);
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { request_id: requestIds.L3, status: "VETOED" });
+
+  const status = await api("GET", `/api/agent/requests/${requestIds.L3}`, {
+    token: await AGENT_TOKEN(),
+  });
+  const s = await status.json();
+  assert.equal(s.status, "VETOED");
+
+  // 멱등 재veto → 200 동일 응답
+  const again = await api("POST", `/api/owner/requests/${requestIds.L3}/veto`, {
+    token: await OWNER_TOKEN(),
+  });
+  assert.equal(again.status, 200);
 });

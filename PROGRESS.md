@@ -747,6 +747,34 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
   main api의 worker와 무관한 결정론적 실패 주입(scratch DB 격리).
 - 타이밍 내성 수정 2건: smoke flow·mcp-tools M-7의 "READY" 단언 →
   {READY,SENDING,EXECUTED} 허용(worker 선점 타이밍).
+
+### 2026-12-26 — RS-D3 S4 완료: veto·경쟁조건·SMTP 게이트·증거 대조 (속기 24)
+
+- **veto 엔드포인트 구현**(owner.ts, 501→실제): 잠금 순서 delegation→request
+  (claim과 동일 규율), WAITING_ACK/REVIEW_WINDOW/READY→VETOED+감사
+  veto_committed(actor=owner sub 축약), 멱등 재veto 200, SENDING/EXECUTED→
+  409 veto_too_late(EXECUTED는 "회수 불가" 문구 구분 — PLAN §4.4),
+  종단 상태→409 invalid_state, principal 스코핑 404.
+- **GmailTransport**(nodemailer): 팩토리 게이트 — RS_SMTP_ENABLED=false(기본)
+  또는 자격증명 불완전 → configError(worker: 발송권 소모 없이 READY→FAILED+
+  audit send_failed). TLS 필수(465 secure/requireTLS — 평문 fallback 금지).
+  오분류 방지: EAUTH/EENVELOPE=확정 거절(rejected), 타임아웃/미분류=unknown
+  (DELIVERY_UNKNOWN 수렴).
+- transport 단위시험 10건(팩토리 매트릭스 5 + 결함주입 4 + CRLF 인젝션 1 —
+  outboxDir 주입으로 호스트 오염 방지). **단위 78/78**.
+- **executor-gates.test.mjs 7건**: T13-a(REVIEW_WINDOW veto→VETOED+발송 0+
+  금지 이벤트 부재), T13-b(EXECUTED 후 veto→409+회수불가 문구), T13-c
+  (SENDING 주입→409), T13-d(DENIED veto→409 invalid_state), T15(CLI
+  VERIFY_OK→action_hash 변조→VERIFY_FAIL→복원→OK), T20(.eml 구조: 단일 To/
+  CC·BCC·첨부 없음/본문==fixture 정확 일치/Message-ID 요청별 고유/Subject
+  규칙), T20-b(CRLF recipient→422+응답 에코 없음).
+- **l3-execution 재편**: T18(GMAIL 게이트: scratch DB+자체 worker→FAILED+
+  delivery 0+send_failed 감사), T19(ambiguous→DELIVERY_UNKNOWN+재전송 0)를
+  **suite 내 실행**으로 전환(scratch helper 공용화 — RS_TEST_AMBIGUOUS 가드
+  제거). scratch DB는 종료 시 DROP.
+- delegation.test D-15 갱신: veto 501 기대 → 200 VETOED+상태 반영+멱등.
+- 게이트: typecheck 0, 단위 78/78, 통합 71건(70 pass+1 skip, 0 fail),
+  smoke 48/48.
 - 게이트: typecheck 0, 단위 68/68, 통합 63건(61 pass+2 skip, 0 fail),
   T19 전용 run 7/7, smoke 48/48. worker 실동작 관측: 기동 즉시 잔존
   WAITING_ACK 2건 ACK→REVIEW_WINDOW(실 witness 연동 확인).

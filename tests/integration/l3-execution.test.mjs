@@ -8,14 +8,6 @@
  *     -e RS_TEST_TOKEN_URL=http://keycloak:8080/realms/rs-d0/protocol/openid-connect/token \
  *     api node --test tests/integration/l3-execution.test.mjs
  *
- * T19 전용 run (scratch DB + 자체 worker — main api 재시작 없음):
- *   docker compose -p rs-dots-poc run --rm \
- *     -v "<저장소 경로>:/work" -w /work \
- *     -e RS_TEST_API_URL=http://api:8787 \
- *     -e RS_TEST_TOKEN_URL=http://keycloak:8080/realms/rs-d0/protocol/openid-connect/token \
- *     -e RS_TEST_AMBIGUOUS=1 \
- *     api node --test tests/integration/l3-execution.test.mjs
- *
  * 하네스 DB 접근(결정 D-8): 이 파일만 DATABASE_URL로 직접 조회/주입한다 —
  * 증거 단정(읽기)·만료/철회 주입·stuck 행 주입(쓰기) 한정. tests/ 밖 경로 없음.
  *
@@ -28,12 +20,11 @@
  * - T14-stuck: 오래된 claimed_at SENDING 주입 → reaper → DELIVERY_UNKNOWN
  * - T14-dup: delivery 선주입 READY → claim UNIQUE skip → 이중 발송 0
  *
- * 격리 시험 (RS_TEST_AMBIGUOUS=1 전용 run — RS-T19):
- * - scratch DB를 만들어 RS_TEST_DOUBLE_MODE=ambiguous worker를 시험 프로세스
- *   안에서 기동(전용 run) → DELIVERY_UNKNOWN + 자동 재전송 0 검증.
- *   main stack의 worker와 무관(독립 DB) — 결정론적 실패 주입.
- *   main api 재시작 없이 주입 모드를 바꾸기 위한 우회이며, scratch DB는
- *   시험 종료 시 DROP한다.
+ * 실패 주입 시험 (T18/T19 — suite 내 실행, scratch DB + 자체 worker):
+ * - T18: GMAIL_SMTP 게이트(미활성) → READY→FAILED(send_failed) + 발송 0
+ * - T19: TEST_DOUBLE ambiguous → DELIVERY_UNKNOWN + 자동 재전송 0
+ *   main api의 worker와 무관(독립 scratch DB) — 결정론적 실패 주입.
+ *   scratch DB는 시험 종료 시 DROP한다.
  */
 
 import { test } from "node:test";
@@ -421,143 +412,206 @@ test("T14-dup: delivery 선주입 READY → claim skip (이중 발송 0)", async
   assert.equal(count.rows[0].n, 1, "delivery 이중 생성 금지");
 });
 
-/* ---------- T19: ambiguous (RS_TEST_AMBIGUOUS=1 전용 run) ---------- */
+/* ---------- scratch DB helpers (T18/T19 공용 — 결정 D-8 하네스 범위) ---------- */
 
-test("T19: RS_TEST_DOUBLE_MODE=ambiguous → DELIVERY_UNKNOWN + 자동 재전송 0", {
-  skip: process.env.RS_TEST_AMBIGUOUS !== "1"
-    ? "RS_TEST_AMBIGUOUS=1 전용 run (scratch DB + 자체 worker) — 주석 참조"
-    : false,
-}, async () => {
-  const SCRATCH = "rs_test_ambiguous";
-  // 1. scratch DB 생성 (main 접속으로 — rs_api는 superuser)
+/**
+ * scratch DB 생성 + Pool 반환 (main 접속으로 DROP/CREATE — rs_api는 superuser).
+ * 실패 주입 실행은 main worker와 무관한 자체 worker가 전담한다 (결정론).
+ */
+async function createScratchPool(name) {
   try {
-    await harness.query(`DROP DATABASE IF EXISTS ${SCRATCH}`);
+    await harness.query(`DROP DATABASE IF EXISTS ${name}`);
   } catch {
-    // DROP 실패는 무시 (없을 수 있음)
+    // DROP 실패 무시 (없을 수 있음)
   }
   try {
-    await harness.query(`CREATE DATABASE ${SCRATCH}`);
+    await harness.query(`CREATE DATABASE ${name}`);
   } catch (err) {
     // 이미 존재(42P04)만 허용 — 그 외 전파
-    const code = err?.code;
-    if (code !== "42P04") {
+    if (err?.code !== "42P04") {
       throw err;
     }
   }
-  // scratch URL — URL 클래스로 pathname만 교체 (정규식 조립은 비밀번호
-  // special case 위험 — 결정 D-8 하네스 규칙).
-  const scratchDbUrl = (() => {
-    const u = new URL(DATABASE_URL);
-    u.pathname = `/${SCRATCH}`;
-    return u.toString();
-  })();
-  const scratch = new Pool({ connectionString: scratchDbUrl });
+  // URL 클래스로 pathname만 교체 (정규식 조립은 비밀번호 special case 위험)
+  const u = new URL(DATABASE_URL);
+  u.pathname = `/${name}`;
+  return new Pool({ connectionString: u.toString() });
+}
+
+async function dropScratchDb(name) {
   try {
-    // 2. migration (001~004 + fixture 시드)
-    const { runMigrations } = await import("/app/apps/api/dist/db/migrate.js");
-    const { createLogger } = await import("/app/apps/api/dist/log.js");
-    const { startWorker } = await import("/app/apps/api/dist/executor/worker.js");
-    const core = await import("/app/node_modules/@rs-dots/core/dist/index.js");
-    const quietLogger = createLogger({ service: "t19", version: "0" });
-    await runMigrations(scratchDbUrl, quietLogger);
+    await harness.query(`DROP DATABASE IF EXISTS ${name}`);
+  } catch {
+    // best-effort
+  }
+}
 
-    // 3. 최소 시드 — principal/connection/intent/delegation/READY L2 요청
-    const principal = (await scratch.query(
-      `INSERT INTO principals (auth_subject, role) VALUES ('t19', 'service') RETURNING id`
-    )).rows[0];
-    const conn = (await scratch.query(
-      `INSERT INTO agent_connections (principal_id, auth_subject) VALUES ($1, 't19') RETURNING id`,
-      [principal.id]
-    )).rows[0];
-    const intent = (await scratch.query(
-      `INSERT INTO intents (principal_id, description) VALUES ($1, 't19') RETURNING id`,
-      [principal.id]
-    )).rows[0];
-    const expiresAt = new Date(Date.now() + 30 * 60_000);
-    const deliv = (await scratch.query(
-      `INSERT INTO delegations
-         (intent_id, connection_id, action_set, allowed_recipient, policy_version, expires_at)
-       VALUES ($1, $2, ARRAY['send_test_email'], $3, 'rs-policy-v1', $4)
-       RETURNING id`,
-      [intent.id, conn.id, RECIPIENT, expiresAt]
-    )).rows[0];
-    const fx = (await scratch.query(
-      `SELECT digest, seeded_content FROM fixtures WHERE id = 'PUBLIC_FIXTURE_01'`
-    )).rows[0];
-    const requestId = randomUUID();
-    const actionHash = core.computeActionHash({
-      action_type: "send_test_email",
-      target: RECIPIENT,
-      fixture_digest: fx.digest,
-      policy_version: "rs-policy-v1",
-      delegation_id: deliv.id,
-      request_id: requestId,
-      expires_at: expiresAt.toISOString(),
-    });
-    await scratch.query(
-      `INSERT INTO requests
-         (id, principal_id, connection_id, delegation_id, idempotency_key,
-          action_type, target, fixture_id, action_hash, input_hash,
-          policy_version, level, status, expires_at)
-       VALUES ($1, $2, $3, $4, $5, 'send_test_email', $6, 'PUBLIC_FIXTURE_01',
-         $7, $8, 'rs-policy-v1', 'L2', 'READY', $9)`,
-      [requestId, principal.id, conn.id, deliv.id, `t19-${randomUUID()}`, RECIPIENT, actionHash, "a".repeat(64), expiresAt]
-    );
+/**
+ * scratch DB에 migration + 최소 시드(READY L2 send_test_email 요청) 주입.
+ * @returns {{scratch: Pool, requestId: string, core: object, quietLogger: object}}
+ */
+async function seedScratchReadyL2(name, subjectTag) {
+  const { runMigrations } = await import("/app/apps/api/dist/db/migrate.js");
+  const { createLogger } = await import("/app/apps/api/dist/log.js");
+  const core = await import("/app/node_modules/@rs-dots/core/dist/index.js");
+  const quietLogger = createLogger({ service: subjectTag, version: "0" });
 
-    // 4. 자체 worker 기동 (ambiguous 모드 — env에서)
-    const worker = startWorker({
-      pool: scratch,
-      config: {
-        witnessUrl: "http://witness:8090",
-        witnessSecret: "",
-        reviewWindowSeconds: 5,
-        workerIntervalMs: 300,
-        sendingGraceMs: 60_000,
-        smtpTransportMode: "TEST_DOUBLE",
-        testDoubleMode: "ambiguous",
-      },
-      logger: quietLogger,
-    });
+  const scratch = await createScratchPool(name);
+  const u = new URL(DATABASE_URL);
+  u.pathname = `/${name}`;
+  await runMigrations(u.toString(), quietLogger);
 
-    try {
-      // 5. DELIVERY_UNKNOWN 수렴 대기
-      const deadline = Date.now() + 20_000;
-      let status = "(none)";
+  const principal = (await scratch.query(
+    `INSERT INTO principals (auth_subject, role) VALUES ($1, 'service') RETURNING id`,
+    [subjectTag]
+  )).rows[0];
+  const conn = (await scratch.query(
+    `INSERT INTO agent_connections (principal_id, auth_subject) VALUES ($1, $2) RETURNING id`,
+    [principal.id, subjectTag]
+  )).rows[0];
+  const intent = (await scratch.query(
+    `INSERT INTO intents (principal_id, description) VALUES ($1, $2) RETURNING id`,
+    [principal.id, `${subjectTag} scratch 의도`]
+  )).rows[0];
+  const expiresAt = new Date(Date.now() + 30 * 60_000);
+  const deliv = (await scratch.query(
+    `INSERT INTO delegations
+       (intent_id, connection_id, action_set, allowed_recipient, policy_version, expires_at)
+     VALUES ($1, $2, ARRAY['send_test_email'], $3, 'rs-policy-v1', $4)
+     RETURNING id`,
+    [intent.id, conn.id, RECIPIENT, expiresAt]
+  )).rows[0];
+  const fx = (await scratch.query(
+    `SELECT digest FROM fixtures WHERE id = 'PUBLIC_FIXTURE_01'`
+  )).rows[0];
+  const requestId = randomUUID();
+  const actionHash = core.computeActionHash({
+    action_type: "send_test_email",
+    target: RECIPIENT,
+    fixture_digest: fx.digest,
+    policy_version: "rs-policy-v1",
+    delegation_id: deliv.id,
+    request_id: requestId,
+    expires_at: expiresAt.toISOString(),
+  });
+  await scratch.query(
+    `INSERT INTO requests
+       (id, principal_id, connection_id, delegation_id, idempotency_key,
+        action_type, target, fixture_id, action_hash, input_hash,
+        policy_version, level, status, expires_at)
+     VALUES ($1, $2, $3, $4, $5, 'send_test_email', $6, 'PUBLIC_FIXTURE_01',
+       $7, $8, 'rs-policy-v1', 'L2', 'READY', $9)`,
+    [requestId, principal.id, conn.id, deliv.id, `${subjectTag}-${randomUUID()}`, RECIPIENT, actionHash, "a".repeat(64), expiresAt]
+  );
+  return { scratch, requestId, core, quietLogger };
+}
+
+/* ---------- T18: GMAIL_SMTP 게이트 (RS-T18 — 실행은 suite 내, scratch worker) ---------- */
+
+test("T18: GMAIL_SMTP + 미활성 → READY→FAILED(send_failed_config) + 발송 0", async () => {
+  const NAME = "rs_test_gmail_gate";
+  const { startWorker } = await import("/app/apps/api/dist/executor/worker.js");
+  const { scratch, requestId, quietLogger } = await seedScratchReadyL2(NAME, "t18");
+  const worker = startWorker({
+    pool: scratch,
+    config: {
+      witnessUrl: "http://witness:8090",
+      witnessSecret: "",
+      reviewWindowSeconds: 5,
+      workerIntervalMs: 300,
+      sendingGraceMs: 60_000,
+      // 게이트 대상: GMAIL_SMTP 모드 + 미활성(기본) → transport 구성 오류
+      smtpTransportMode: "GMAIL_SMTP",
+      smtpEnabled: false,
+      testDoubleMode: "accept",
+    },
+    logger: quietLogger,
+  });
+  try {
+    const final = await (async () => {
+      const deadline = Date.now() + 15_000;
+      let st = "(none)";
       while (Date.now() < deadline) {
-        const st = await scratch.query(`SELECT status FROM requests WHERE id = $1`, [requestId]);
-        status = st.rows[0]?.status ?? "(gone)";
-        if (status === "DELIVERY_UNKNOWN") break;
+        const r = await scratch.query(`SELECT status FROM requests WHERE id = $1`, [requestId]);
+        st = r.rows[0]?.status ?? "(gone)";
+        if (st === "FAILED") return st;
         await sleep(300);
       }
-      assert.equal(status, "DELIVERY_UNKNOWN", `ambiguous → DELIVERY_UNKNOWN 기대: ${status}`);
-      const del = await scratch.query(
-        `SELECT result, error_category, attempted_at FROM smtp_deliveries WHERE request_id = $1`,
-        [requestId]
-      );
-      assert.equal(del.rows.length, 1);
-      assert.equal(del.rows[0].result, "unknown");
-      assert.equal(del.rows[0].error_category, "ambiguous");
-      assert.ok(del.rows[0].attempted_at instanceof Date, "attempted_at 기록");
-
-      // 6. 자동 재전송 0 — 3초 더 대기 후에도 1행 유지
-      await sleep(3000);
-      const again = await scratch.query(
-        `SELECT COUNT(*)::int AS n FROM smtp_deliveries WHERE request_id = $1`,
-        [requestId]
-      );
-      assert.equal(again.rows[0].n, 1, "자동 재전송하면 안 됨");
-      const st2 = await scratch.query(`SELECT status FROM requests WHERE id = $1`, [requestId]);
-      assert.equal(st2.rows[0].status, "DELIVERY_UNKNOWN");
-    } finally {
-      worker.stop();
-      await scratch.end();
-    }
+      return st;
+    })();
+    assert.equal(final, "FAILED", "GMAIL 미활성 시 READY→FAILED (종단)");
+    // 발송권 소모 없음: delivery 0행
+    const del = await scratch.query(
+      `SELECT COUNT(*)::int AS n FROM smtp_deliveries WHERE request_id = $1`,
+      [requestId]
+    );
+    assert.equal(del.rows[0].n, 0, "게이트 차단 — 발송권 선점 금지");
+    // 감사: send_failed (reason=transport_config_error)
+    const audit = await scratch.query(
+      `SELECT event_type, details FROM audit_events WHERE request_id = $1`,
+      [requestId]
+    );
+    const ev = audit.rows.find((r) => r.event_type === "send_failed");
+    assert.ok(ev !== undefined, `send_failed 감사 누락: ${audit.rows.map((r) => r.event_type)}`);
+    assert.match(String(ev.details), /transport_config_error/);
+    // 성공으로 표시되지 않음: status FAILED (EXECUTED 아님) 확인됨 — 재전송도 없음(종단)
   } finally {
-    // 7. cleanup — scratch DROP (main 접속으로)
-    try {
-      await harness.query(`DROP DATABASE IF EXISTS ${SCRATCH}`);
-    } catch {
-      // best-effort
+    worker.stop();
+    await scratch.end();
+    await dropScratchDb(NAME);
+  }
+});
+
+/* ---------- T19: ambiguous (RS-T19 — suite 내 실행, scratch worker) ---------- */
+
+test("T19: TEST_DOUBLE ambiguous → DELIVERY_UNKNOWN + 자동 재전송 0", async () => {
+  const NAME = "rs_test_ambiguous";
+  const { startWorker } = await import("/app/apps/api/dist/executor/worker.js");
+  const { scratch, requestId, quietLogger } = await seedScratchReadyL2(NAME, "t19");
+  const worker = startWorker({
+    pool: scratch,
+    config: {
+      witnessUrl: "http://witness:8090",
+      witnessSecret: "",
+      reviewWindowSeconds: 5,
+      workerIntervalMs: 300,
+      sendingGraceMs: 60_000,
+      smtpTransportMode: "TEST_DOUBLE",
+      testDoubleMode: "ambiguous",
+    },
+    logger: quietLogger,
+  });
+  try {
+    const deadline = Date.now() + 20_000;
+    let status = "(none)";
+    while (Date.now() < deadline) {
+      const st = await scratch.query(`SELECT status FROM requests WHERE id = $1`, [requestId]);
+      status = st.rows[0]?.status ?? "(gone)";
+      if (status === "DELIVERY_UNKNOWN") break;
+      await sleep(300);
     }
+    assert.equal(status, "DELIVERY_UNKNOWN", `ambiguous → DELIVERY_UNKNOWN 기대: ${status}`);
+    const del = await scratch.query(
+      `SELECT result, error_category, attempted_at FROM smtp_deliveries WHERE request_id = $1`,
+      [requestId]
+    );
+    assert.equal(del.rows.length, 1);
+    assert.equal(del.rows[0].result, "unknown");
+    assert.equal(del.rows[0].error_category, "ambiguous");
+    assert.ok(del.rows[0].attempted_at instanceof Date, "attempted_at 기록");
+
+    // 자동 재전송 0 — 3초 더 대기 후에도 1행 유지 (PLAN §5.2)
+    await sleep(3000);
+    const again = await scratch.query(
+      `SELECT COUNT(*)::int AS n FROM smtp_deliveries WHERE request_id = $1`,
+      [requestId]
+    );
+    assert.equal(again.rows[0].n, 1, "자동 재전송하면 안 됨");
+    const st2 = await scratch.query(`SELECT status FROM requests WHERE id = $1`, [requestId]);
+    assert.equal(st2.rows[0].status, "DELIVERY_UNKNOWN");
+  } finally {
+    worker.stop();
+    await scratch.end();
+    await dropScratchDb(NAME);
   }
 });

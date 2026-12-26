@@ -426,6 +426,13 @@ async function main(): Promise<void> {
       sendingGraceMs: config.sendingGraceMs,
       smtpTransportMode: config.smtpTransportMode,
       testDoubleMode: config.testDoubleMode,
+      smtpEnabled: config.smtpEnabled,
+      gmail: {
+        host: config.smtpHost,
+        port: config.smtpPort,
+        user: config.smtpUser,
+        pass: config.smtpPass,
+      },
     },
     logger,
   });

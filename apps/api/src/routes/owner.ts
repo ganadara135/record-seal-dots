@@ -10,21 +10,115 @@
  */
 
 import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { PoolClient } from "pg";
 import { POLICY_VERSION } from "@rs-dots/core";
 import {
   POST_OWNER_DELEGATIONS_BODY,
   POST_OWNER_INTENTS_BODY,
+  POST_OWNER_VETO_BODY,
   UuidSchema,
 } from "@rs-dots/contracts";
 import { getAuthInfo, authSubject, ensureIdentity } from "../auth/identity.js";
-import { DelegationRepo, IntentRepo, RequestRepo } from "../db/repositories.js";
+import {
+  appendAudit,
+  DelegationRepo,
+  IntentRepo,
+  RequestRepo,
+} from "../db/repositories.js";
+import { shortId } from "../log.js";
 import { sendError, zodMessage, type OwnerRouteDeps } from "./respond.js";
 
-const NOT_IMPLEMENTED_D3 = {
-  error: "not_implemented",
-  message:
-    "veto(검토시간 중 거부)는 D3에서 구현됩니다 — 현재 요청 상태 조회만 가능합니다 (계획서 §3).",
-};
+/** veto 결과 분기 (라우트가 HTTP 코드로 매핑). */
+type VetoOutcome =
+  | { kind: "vetoed"; fromStatus: string }
+  | { kind: "already_vetoed" }
+  | { kind: "too_late"; status: string }
+  | { kind: "invalid_state"; status: string }
+  | { kind: "not_found" };
+
+const VETOABLE = ["WAITING_ACK", "REVIEW_WINDOW", "READY"] as const;
+
+/**
+ * veto 트랜잭션 (계획서 §4.7) — 선점(claim)과 동일 잠금 규율:
+ * delegation → request 순서 FOR UPDATE + 조건부 상태 확인.
+ * 커밋된 veto는 선점 재검증을 통과하지 못한다(claim이 READY가 아닌 행을
+ * 보지 않음) — 역순(선점 커밋 후 veto)은 VETO_TOO_LATE로 정직 반환.
+ */
+async function commitVeto(
+  pool: OwnerRouteDeps["pool"],
+  requestId: string,
+  principalId: string,
+  actor: string,
+  reason: string | undefined
+): Promise<VetoOutcome> {
+  const client: PoolClient = await pool.connect();
+  try {
+    // 0. 스코핑 선조회 (principal 범위 밖은 not_found — 존재 비노출)
+    const pre = await client.query<{ status: string; delegation_id: string | null }>(
+      `SELECT status, delegation_id FROM requests
+       WHERE id = $1 AND principal_id = $2`,
+      [requestId, principalId]
+    );
+    const preRow = pre.rows[0];
+    if (preRow === undefined) {
+      return { kind: "not_found" };
+    }
+    if (preRow.status === "VETOED") {
+      return { kind: "already_vetoed" }; // 멱등
+    }
+    if (preRow.status === "SENDING" || preRow.status === "EXECUTED") {
+      return { kind: "too_late", status: preRow.status };
+    }
+    if (!(VETOABLE as readonly string[]).includes(preRow.status)) {
+      return { kind: "invalid_state", status: preRow.status };
+    }
+
+    // 1. 잠금 순서: delegation → request (claim과 동일 — 교착 방지)
+    if (preRow.delegation_id !== null) {
+      await client.query(`SELECT id FROM delegations WHERE id = $1 FOR UPDATE`, [
+        preRow.delegation_id,
+      ]);
+    }
+    const req = await client.query<{ status: string }>(
+      `SELECT status FROM requests WHERE id = $1 FOR UPDATE`,
+      [requestId]
+    );
+    const current = req.rows[0]?.status;
+    if (current !== preRow.status) {
+      // 선점/sweep 경합 — 최신 상태로 재분류
+      if (current === "VETOED") return { kind: "already_vetoed" };
+      if (current === "SENDING" || current === "EXECUTED") {
+        return { kind: "too_late", status: current };
+      }
+      if (current === undefined || !(VETOABLE as readonly string[]).includes(current)) {
+        return { kind: "invalid_state", status: current ?? "(gone)" };
+      }
+    }
+
+    // 2. VETOED 전이 + 감사 (actor는 owner 신원 축약 — 토큰 전문 미기록)
+    await client.query(`UPDATE requests SET status = 'VETOED' WHERE id = $1`, [requestId]);
+    await appendAudit(client, {
+      requestId,
+      eventType: "veto_committed",
+      actor,
+      payload: {
+        from_status: preRow.status,
+        ...(reason === undefined || reason === "" ? {} : { reason }),
+      },
+    });
+    await client.query("COMMIT");
+    return { kind: "vetoed", fromStatus: preRow.status };
+  } catch (err) {
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      /* ignore */
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
+}
 
 export function registerOwnerRoutes(app: FastifyInstance, deps: OwnerRouteDeps): void {
   const { pool, owner } = deps;
@@ -180,8 +274,61 @@ export function registerOwnerRoutes(app: FastifyInstance, deps: OwnerRouteDeps):
     });
   });
 
-  // POST /api/owner/requests/:id/veto — D3 유지 (검토시간+veto 집행)
-  app.post("/api/owner/requests/:id/veto", { preHandler: owner }, async (_req, reply) => {
-    await reply.code(501).send(NOT_IMPLEMENTED_D3);
+  // POST /api/owner/requests/:id/veto — 검토 대상 거부 (RS-D3 S4, 계획서 §4.7)
+  app.post("/api/owner/requests/:id/veto", { preHandler: owner }, async (req, reply) => {
+    const identity = await identityOf(req);
+    if (identity === undefined) {
+      await sendError(reply, 401, "unauthorized", "인증 정보가 없습니다.");
+      return;
+    }
+    const params = UuidSchema.safeParse((req.params as { id?: string }).id);
+    if (!params.success) {
+      await sendError(reply, 400, "invalid_request", "request id가 UUID 형식이 아닙니다.");
+      return;
+    }
+    const body = POST_OWNER_VETO_BODY.safeParse(req.body ?? {});
+    if (!body.success) {
+      await sendError(reply, 400, "invalid_request", zodMessage(body.error));
+      return;
+    }
+    const outcome = await commitVeto(
+      pool,
+      params.data,
+      identity.principalId,
+      shortId(identity.sub),
+      body.data.reason
+    );
+    switch (outcome.kind) {
+      case "vetoed":
+      case "already_vetoed":
+        await reply.send({ request_id: params.data, status: "VETOED" });
+        return;
+      case "too_late":
+        // PLAN §4.4 — 선점 커밋 이후 거부는 VETO_TOO_LATE. 접수된 메일은
+        // 회수할 수 없음을 명시(메일 삭제는 veto 성공으로 간주하지 않는다).
+        await sendError(
+          reply,
+          409,
+          "veto_too_late",
+          outcome.status === "EXECUTED"
+            ? "이미 실행 완료(EXECUTED)되었습니다 — 접수된 메일은 회수할 수 없습니다."
+            : "발송권이 이미 선점되었습니다(SENDING) — 거부가 발송을 차단할 수 없습니다.",
+          params.data
+        );
+        return;
+      case "invalid_state":
+        await sendError(
+          reply,
+          409,
+          "invalid_state",
+          `거부할 수 없는 상태입니다: ${outcome.status}`,
+          params.data
+        );
+        return;
+      case "not_found":
+      default:
+        await sendError(reply, 404, "not_found", "요청을 찾을 수 없습니다.");
+        return;
+    }
   });
 }
