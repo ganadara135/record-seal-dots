@@ -992,3 +992,19 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
 - **RS-D4 S3 완료.** 잔여: S4(D4-5) — 전체 게이트 재실행 + 수동 브라우저
   E2E(사용자, 계획서 §6 체크리스트 8단계 + d2-verify 독립 재계산) +
   TEST-REPORT-D4 + RS-D4 판정.
+
+### 2026-12-27 — RS-D4 S4 진행: 전체 게이트 재실행 green + E2E 체크리스트 (속기 32)
+
+- 전체 게이트 재실행(S4 자동분): typecheck 0(5패키지), 단위 **79/79**,
+  통합 **87건(86 pass+1 skip[T05-slow RS_TEST_SLOW 게이트], 0 fail)** —
+  db 9/auth 9/delegation 20/mcp-tools 10/owner-portal 8/isolation 8(2회
+  연속)/executor-gates 7/l3-execution 8(+1skip)/witness 8(/tmp 모드),
+  smoke **52/52**.
+- docs/D4-E2E-CHECKLIST.md 작성: E-0~E-8 수동 브라우저 E2E 체크리스트
+  (사용자 실행 — 전제: 터널 기동 + Owner/Agent 동일 Keycloak 계정).
+  E-6 서버 대조는 OpenCode 실행(d2-verify ×2, witness-verify, outbox .eml)
+  — request_id ①②③ 보고 양식 포함.
+- docs/TEST-REPORT-D4.md 스캐폴드: 자동 게이트/구조 검증 섹션 완료(PASS),
+  E2E 섹션 대기, 한계·이관 표(dots 재시험 D5, 실발송 D5, Playwright D6+).
+- 잔여(사용자): E2E 체크리스트 실행(터널 기동) → 결과·request_id 보고 →
+  E-6 서버 대조 → TEST-REPORT-D4 완성 + **RS-D4 최종 판정**.
