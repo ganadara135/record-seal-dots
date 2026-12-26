@@ -264,6 +264,58 @@ test("T05-fast: L3 → WAITING_ACK → 실제 witness ACK → REVIEW_WINDOW → 
   }
 });
 
+/* ---------- T05-slow: 권위 60초 실측 (RS_TEST_SLOW=1 전용) ---------- */
+
+test("T05-slow: L3 실측 — 검토시간 60초 이상 경과 후 EXECUTED (RS_TEST_SLOW=1)", {
+  skip:
+    process.env.RS_TEST_SLOW !== "1"
+      ? "RS_TEST_SLOW=1 전용 — 60초 권위 실측(PLAN §11.2 정량 목표). fast-forward 경로는 T05-fast가 커버."
+      : false,
+}, async () => {
+  const delegationId = await createDelegation();
+  const { res, body } = await createRequest(delegationId, {
+    fixture_id: "RESTRICTED_FIXTURE_01",
+  });
+  assert.equal(res.status, 201);
+  assert.equal(body.status, "WAITING_ACK");
+
+  // ACK 수렴 — review_until = ACK시각 + 60초(env 기본)
+  const rwAt = Date.now();
+  await waitForStatus(body.request_id, ["REVIEW_WINDOW"], 15000);
+  const rw = await dbQuery(`SELECT review_until FROM requests WHERE id = $1`, [body.request_id]);
+  const reviewUntil = rw.rows[0].review_until;
+  assert.ok(reviewUntil instanceof Date, "review_until 미설정");
+  const windowSec = (reviewUntil.getTime() - rwAt) / 1000;
+  assert.ok(
+    windowSec >= 40 && windowSec <= 65,
+    `review window ≈60s 기대(관측 오차 포함): ${windowSec.toFixed(1)}s`
+  );
+
+  // fast-forward 없이 실제 대기 — PLAN §11.2 "L3에서 ACK부터 최소 60초"
+  await waitForStatus(body.request_id, ["EXECUTED"], 100000);
+  const elapsedSec = (Date.now() - rwAt) / 1000;
+  assert.ok(elapsedSec >= 60, `ACK→EXECUTED 실경과 60초 이상: ${elapsedSec.toFixed(1)}s`);
+
+  const del = await dbQuery(
+    `SELECT result, transport_mode FROM smtp_deliveries WHERE request_id = $1`,
+    [body.request_id]
+  );
+  assert.equal(del.rows.length, 1);
+  assert.equal(del.rows[0].result, "accepted");
+  assert.equal(del.rows[0].transport_mode, "TEST_DOUBLE");
+
+  // veto 기회 실재 검증: REVIEW_WINDOW에서 veto 가능했을 것 (감사 체인에
+  // ack_received → review_passed → send_accepted 순서로 기록)
+  const audit = await dbQuery(
+    `SELECT event_type FROM audit_events WHERE request_id = $1 ORDER BY id`,
+    [body.request_id]
+  );
+  const types = audit.rows.map((r) => r.event_type);
+  for (const expected of ["pre_recorded", "ack_received", "review_passed", "send_accepted"]) {
+    assert.ok(types.includes(expected), `audit ${expected} 누락: ${types}`);
+  }
+});
+
 /* ---------- T08: 대기 중 철회 ---------- */
 
 test("T08: WAITING_ACK/REVIEW_WINDOW 중 위임 철회 → REVOKED + 발송 0", async () => {

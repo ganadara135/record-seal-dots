@@ -775,6 +775,23 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
 - delegation.test D-15 갱신: veto 501 기대 → 200 VETOED+상태 반영+멱등.
 - 게이트: typecheck 0, 단위 78/78, 통합 71건(70 pass+1 skip, 0 fail),
   smoke 48/48.
+
+### 2026-12-26 — RS-D3 S5 완료 + RS-D3 마감 (속기 25)
+
+- **smoke 실행 경로 확장**(3 checks 신설): L2 worker 선점→EXECUTED(TEST_DOUBLE
+  접수), L3 witness ACK→REVIEW_WINDOW, review_until ISO 기록. **smoke 51/51**.
+- **T05-slow 권위 실측**(RS_TEST_SLOW=1): L3 요청이 fast-forward 없이 실제
+  **65.4초** 경과 후 EXECUTED — PLAN §11.2 "ACK부터 최소 60초" 정량 목표
+  충족. review_until=ACK+60s(env), audit 4종 순서 확인. slow run 9/9.
+- **docs/TEST-REPORT-D3.md 작성**: RS-T04/T05/T06/T08/T09(부분)/T13/T14(부분)/
+  T15/T18(부분)/T19/T20 판정표, 게이트 3요건 충족 확인, 한계·이관 표
+  (실발송 D5, dots 시연 D5, witness-down 수동, 재시작 명시시험 선택),
+  관측 5건. **RS-D3 판정: 완료(로컬 게이트 PASS)** — TASKS.md 갱신.
+  dots 실측 미확인 상태 유지(PLAN §11.4).
+- 최종 게이트: typecheck 0, 단위 78/78, 통합 72건(70+2skip), smoke 51/51,
+  T05-slow 9/9(l3-execution 파일).
+- 다음: RS-D4(Owner/Agent Portal, MCP 도구 완성) 또는 RS-D5(실발송·봉봉
+  시연) — 사용자 착수 승인 대기.
 - 게이트: typecheck 0, 단위 68/68, 통합 63건(61 pass+2 skip, 0 fail),
   T19 전용 run 7/7, smoke 48/48. worker 실동작 관측: 기동 즉시 잔존
   WAITING_ACK 2건 ACK→REVIEW_WINDOW(실 witness 연동 확인).

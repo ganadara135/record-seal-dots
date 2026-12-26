@@ -390,13 +390,51 @@ async function main() {
       arguments: { request_id: l2Res?.request_id },
     })
   );
-  // worker(RS-D3)가 선점하면 READY→SENDING→EXECUTED로 진행되므로
-  // "READY 또는 그 이후 상태" 모두 허용 (review_until은 L2에 없음).
+  // worker(RS-D3) 선점 타이밍에 따라 READY~EXECUTED 사이 어디든 가능
   check(
     "상태 조회 READY~EXECUTED + review_until null",
     ["READY", "SENDING", "EXECUTED"].includes(statusRes?.status) &&
       statusRes?.review_until === null,
     JSON.stringify(statusRes)
+  );
+
+  console.log("\n[RS-D3 실행 경로 — worker 선점/전송 수렴]");
+  const pollStatus = async (requestId, want, tries = 30) => {
+    for (let i = 0; i < tries; i += 1) {
+      const st = payloadOf(
+        await client.callTool({
+          name: "rs_get_request_status",
+          arguments: { request_id: requestId },
+        })
+      );
+      if (want.includes(st?.status)) {
+        return st;
+      }
+      await new Promise((r) => setTimeout(r, 400));
+    }
+    return null;
+  };
+
+  // L2: worker가 1~2s 내 선점→TEST_DOUBLE accepted→EXECUTED
+  const l2Final = await pollStatus(l2Res?.request_id, ["EXECUTED"]);
+  check(
+    "L2 worker 실행 → EXECUTED (TEST_DOUBLE 접수)",
+    l2Final !== null && l2Final.status === "EXECUTED",
+    JSON.stringify(l2Final)
+  );
+
+  // L3: witness ACK → REVIEW_WINDOW + review_until 기록(≈60s — 권위 실측은
+  // l3-execution T05-slow(RS_TEST_SLOW=1)에서 수행)
+  const l3Final = await pollStatus(l3Res?.request_id, ["REVIEW_WINDOW", "READY", "REVOKED"]);
+  check(
+    "L3 witness ACK → REVIEW_WINDOW",
+    l3Final !== null && ["REVIEW_WINDOW", "READY"].includes(l3Final.status),
+    JSON.stringify(l3Final)
+  );
+  check(
+    "review_until 기록(ISO)",
+    typeof l3Final?.review_until === "string" && !Number.isNaN(Date.parse(l3Final.review_until)),
+    String(l3Final?.review_until)
   );
 
   const revokeRes = await restFlow("POST", `/api/owner/delegations/${flowDelegationId}/revoke`, {
