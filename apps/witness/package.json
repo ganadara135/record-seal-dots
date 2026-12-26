@@ -1,0 +1,15 @@
+{
+  "name": "@rs-dots/witness",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Record Seal Witness — 독립 서명 ACK 서비스 (RS-D3, PLAN §12 키 비전달 원칙)",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/server.js"
+  },
+  "dependencies": {
+    "@rs-dots/core": "*"
+  }
+}

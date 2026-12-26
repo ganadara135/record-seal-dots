@@ -682,3 +682,29 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
     request_id/signed_at 변조·타 키 위조·잘못된 PEM, canonical 고정,
     review window 4분면), message 6건(RS-T20 구조 규칙 + 인젝션).
     **전체 68/68, typecheck 0**.
+
+### 2026-12-26 — RS-D3 S2 완료: Witness 서비스 (속기 22)
+
+- **apps/witness**(신규 워크스페이스, 의존성 0 — node:http+node:crypto,
+  core는 receiptCanonical만 재사용): Ed25519 키 기동 시 자체 생성→볼륨
+  (0600)만 보관, witness_id 동반. PLAN §12 키 비전달 원칙 — 공개키는
+  /public-key로만 노출.
+- 엔드포인트: GET /healthz(공개), GET /public-key(공개), POST /ack(시크릿 —
+  사전기록 검증·append-only JSONL·멱등 재전송 시 동일 receipt 바이트
+  재반환(Ed25519 결정론)·같은 request_id 다른 action_hash 409),
+  GET /records/:id(시크릿 — RS-T15 대조). 시크릿 미설정 기동 거부(fail-fast).
+- compose: witness 서비스(독립 볼륨 rs-dots-witness-data, 내부 포트 8090,
+  터널 미노출) + api env(WITNESS_INTERNAL_URL/SECRET) + Dockerfile.witness.
+  루트 Dockerfile 교정: 워크스페이스 매니페스트 전체 복사(npm ci lockfile
+  정합) + api 이미지는 contracts→core→api만 빌드.
+- .env.example: WITNESS_INTERNAL_SECRET placeholder(무작위 생성 명령 주석).
+  **사용자 .env 추가 확인됨** — witness healthy 기동으로 간접 검증.
+- tools/witness-verify.mjs(RS-T15 CLI): receipt 서명 검증(core 동일 스키마)
+  + action_hash 3자 대조(api vs witness vs receipt) + 스냅샷 필드 대조 +
+  witness_id 대조. (receipt 생성은 S3 worker — T15 시험은 S4/S5에서 실행.)
+- 시험 인프라 관측: **호스트 마운트(/work) node_modules의 Windows 워크스페이스
+  junction은 컨테이너에서 해석 불가** — @rs-dots/*를 import하는 시험만
+  /tmp+/app 심링크 방식으로 실행(문서화). witness.test.mjs는 core 없으면
+  서명검증 1건만 skip(전체 스위트 통합 유지).
+- 게이트: typecheck 0, 단위 68/68, **witness 통합 8/8**(/tmp 모드),
+  전체 통합 56건(55 pass + 1 skip, 0 fail).

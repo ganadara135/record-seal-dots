@@ -1,0 +1,33 @@
+# syntax=docker/dockerfile:1
+# RS-D3 Witness 이미지 (계획서 §4.2) — contracts → core → witness 빌드 순서.
+# api 이미지와 분리: Witness는 독립 서비스(독립 볼륨·독립 키)다 (PLAN §12).
+FROM node:26-bookworm-slim AS build
+WORKDIR /app
+# 워크스페이스 매니페스트 먼저 복사 (레이어 캐싱)
+COPY package.json package-lock.json ./
+COPY apps/witness/package.json apps/witness/
+COPY packages/contracts/package.json packages/contracts/
+COPY packages/core/package.json packages/core/
+RUN npm ci --ignore-scripts
+COPY tsconfig.base.json ./
+COPY packages/contracts/tsconfig.json packages/contracts/
+COPY packages/core/tsconfig.json packages/core/
+COPY apps/witness/tsconfig.json apps/witness/
+COPY packages/contracts/src packages/contracts/src
+COPY packages/core/src packages/core/src
+COPY apps/witness/src apps/witness/src
+RUN npm run build -w @rs-dots/contracts && npm run build -w @rs-dots/core && npm run build -w @rs-dots/witness && npm prune --omit=dev
+
+FROM node:26-bookworm-slim AS runtime
+ENV NODE_ENV=production
+WORKDIR /app
+# 키·기록 볼륨 마운트 지점 — node 사용자 소유 사전 생성
+RUN mkdir -p /witness-data && chown node:node /witness-data
+COPY --from=build --chown=node:node /app/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/packages ./packages
+COPY --from=build --chown=node:node /app/apps/witness/dist ./apps/witness/dist
+COPY --from=build --chown=node:node /app/apps/witness/package.json ./apps/witness/
+COPY --from=build --chown=node:node /app/package.json ./
+USER node
+EXPOSE 8090
+CMD ["node", "apps/witness/dist/server.js"]

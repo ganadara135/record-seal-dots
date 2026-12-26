@@ -5,8 +5,12 @@
 FROM node:26-bookworm-slim AS build
 WORKDIR /app
 # 워크스페이스 매니페스트 먼저 복사 (레이어 캐싱)
+# — npm ci는 lockfile의 전체 워크스페이스(apps/witness 포함) 검증을 위해
+#   매니페스트 복사가 필요하다 (RS-D3: witness는 별도 이미지로 빌드되지만
+#   lockfile 정합성 때문에 여기에서도 매니페스트만 복사한다).
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/
+COPY apps/witness/package.json apps/witness/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/core/package.json packages/core/
 RUN npm ci --ignore-scripts
@@ -17,7 +21,8 @@ COPY packages/core/tsconfig.json packages/core/
 COPY packages/contracts/src packages/contracts/src
 COPY packages/core/src packages/core/src
 COPY apps/api/src apps/api/src
-RUN npm run build && npm prune --omit=dev
+# api 이미지는 contracts → core → api만 빌드한다 (witness는 Dockerfile.witness).
+RUN npm run build -w @rs-dots/contracts && npm run build -w @rs-dots/core && npm run build -w @rs-dots/api && npm prune --omit=dev
 
 FROM node:26-bookworm-slim AS runtime
 ENV NODE_ENV=production
