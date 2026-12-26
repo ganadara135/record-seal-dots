@@ -23,6 +23,7 @@ import { createLogger, safeErrorText, shortId } from "./log.js";
 import { createMcpServer } from "./mcp.js";
 import { registerAgentRoutes } from "./routes/agent.js";
 import { registerOwnerRoutes } from "./routes/owner.js";
+import { startWorker, type WorkerHandle } from "./executor/worker.js";
 
 interface Session {
   transport: StreamableHTTPServerTransport;
@@ -363,6 +364,7 @@ async function main(): Promise<void> {
 
   const shutdown = async (signal: string): Promise<void> => {
     logger.info("shutdown started", { signal });
+    worker.stop();
     clearInterval(sweepTimer);
     await Promise.allSettled(
       [...sessions.values()].map((session) => session.server.close())
@@ -411,6 +413,22 @@ async function main(): Promise<void> {
     logger.error("server listen failed", { error: safeErrorText(err) });
     process.exit(1);
   }
+
+  // RS-D3 — executor worker (L2/L3 실행·ACK·sweep·회수). listen 성공 후 기동:
+  // DB가 준비된 상태에서만 tick이 동작한다. 종료 시 shutdown에서 stop.
+  const worker: WorkerHandle = startWorker({
+    pool,
+    config: {
+      witnessUrl: config.witnessUrl,
+      witnessSecret: config.witnessSecret,
+      reviewWindowSeconds: config.reviewWindowSeconds,
+      workerIntervalMs: config.workerIntervalMs,
+      sendingGraceMs: config.sendingGraceMs,
+      smtpTransportMode: config.smtpTransportMode,
+      testDoubleMode: config.testDoubleMode,
+    },
+    logger,
+  });
 
   logger.info("server started", {
     host: config.host,

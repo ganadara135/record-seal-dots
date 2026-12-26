@@ -329,16 +329,20 @@ test("M-6b: read 전용 토큰 → rs_request_action insufficient_scope, 읽기 
 
 /* ---------- M-7: rs_get_request_status ---------- */
 
-test("M-7: 상태 조회 — READY/L1 + 미존재 not_found", async () => {
+test("M-7: 상태 조회 — L2(진행 허용) + L1 executed_at + 미존재 not_found", async () => {
   const l2 = payloadOf(
     await client.callTool({
       name: "rs_get_request_status",
       arguments: { request_id: requestIds.L2 },
     })
   );
-  assert.equal(l2.status, "READY");
+  // worker(RS-D3) 선점 타이밍에 따라 READY~EXECUTED 사이 어디든 가능
+  assert.ok(
+    ["READY", "SENDING", "EXECUTED"].includes(l2.status),
+    `L2 상태 이상: ${l2.status}`
+  );
   assert.equal(l2.level, "L2");
-  assert.equal(l2.executed_at, null);
+  assert.equal(l2.executed_at, null, "L2 executed_at은 draft 이벤트가 없어 null");
 
   const l1 = payloadOf(
     await client.callTool({

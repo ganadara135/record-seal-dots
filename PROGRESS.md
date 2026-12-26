@@ -708,3 +708,45 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
   서명검증 1건만 skip(전체 스위트 통합 유지).
 - 게이트: typecheck 0, 단위 68/68, **witness 통합 8/8**(/tmp 모드),
   전체 통합 56건(55 pass + 1 skip, 0 fail).
+
+### 2026-12-26 — RS-D3 S3 완료: executor worker + 실행 파이프라인 (속기 23)
+
+- **executor 4 모듈**(apps/api/src/executor/):
+  - witness-client.ts — 사전기록 전송+receipt 수신, 공개키 캐시(검증 실패
+    시 1회 재조회 — 키 로테이션 흡수), 실패는 null(요청은 WAITING_ACK 유지
+    → 만료 EXPIRED, RS-T09). 시크릿 로그 금지.
+  - transport.ts — TEST_DOUBLE(outbox /data/smtp-outbox/*.eml 캡처, 결함
+    주입 accept|reject|ambiguous|crash) + GMAIL_SMTP는 S4 전 구성오류 거부
+    (평문 fallback 금지 — RS-T18 groundwork).
+  - claim.ts — 선점 트랜잭션: 잠금 순서 delegation→request(FOR UPDATE),
+    재검증(위임 활성·L3 검토경과·수신처·**action_hash 재계산 대조** —
+    불일치 시 READY→FAILED 정직 종단), smtp_deliveries INSERT(UNIQUE=
+    발송권)+READY→SENDING 조건부 UPDATE 단일 트랜잭션(불변식 7).
+    failForConfig: 구성오류 시 발송권 소모 없이 FAILED.
+  - worker.ts — 1s tick 5단계: ①철회/만료 sweep(→REVOKED/EXPIRED)
+    ②ACK 펌프(receipt 등록+REVIEW_WINDOW, review_until=min(now+60,
+    요청만료)) ③검토만료(→READY) ④선점+전송 1회+결과 기록(EXECUTED/
+    FAILED/DELIVERY_UNKNOWN — crashed는 SENDING 유지→reaper) ⑤stuck 회수
+    (grace 120s→DELIVERY_UNKNOWN/worker_crash). tick 중복 방지, 단계별
+    try/catch, 감사 actor="worker".
+- config: witness/review window/worker interval/grace/smtp 모드·게이트/
+  double 결함주입 env 10종 추가(compose 기본값 배선, 시크릿은 .env).
+- compose: api env + **rs-dots-outbox 볼륨**(/data/smtp-outbox — 발송
+  증거 보존). server.ts: listen 후 worker 기동, shutdown 시 stop.
+- repositories: transitionRequest/appendAudit/isUniqueViolation export
+  (worker 재사용 — 단일 원천).
+- 시험 **l3-execution.test.mjs 7건**: T04(L2→EXECUTED+delivery accepted+
+  outbox .eml 구조), T05-fast(L3→**실제 witness ACK**→REVIEW_WINDOW(~60s)
+  →fast-forward→EXECUTED+receipt action_hash 일치+audit 4종), T08(철회→
+  REVOKED+발사 0), T09(만료→EXPIRED+발사 0, ACK 경합 수렴), T14-stuck
+  (10분 전 claimed_at 주입→reaper→DELIVERY_UNKNOWN/worker_crash+재선점
+  0), T14-dup(delivery 선주입→claim UNIQUE skip→READY 유지+이중 발송 0),
+  T19(**RS_TEST_AMBIGUOUS=1 전용 run**: scratch DB 생성→migration→시드→
+  자체 worker(ambiguous)→DELIVERY_UNKNOWN+attempted_at 기록+재전송 0→
+  DROP cleanup). 하네스 DB 접근은 결정 D-8 범위(읽기 단정+주입) 내.
+  main api의 worker와 무관한 결정론적 실패 주입(scratch DB 격리).
+- 타이밍 내성 수정 2건: smoke flow·mcp-tools M-7의 "READY" 단언 →
+  {READY,SENDING,EXECUTED} 허용(worker 선점 타이밍).
+- 게이트: typecheck 0, 단위 68/68, 통합 63건(61 pass+2 skip, 0 fail),
+  T19 전용 run 7/7, smoke 48/48. worker 실동작 관측: 기동 즉시 잔존
+  WAITING_ACK 2건 ACK→REVIEW_WINDOW(실 witness 연동 확인).

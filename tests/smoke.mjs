@@ -390,7 +390,14 @@ async function main() {
       arguments: { request_id: l2Res?.request_id },
     })
   );
-  check("상태 조회 READY + review_until null", statusRes?.status === "READY" && statusRes?.review_until === null);
+  // worker(RS-D3)가 선점하면 READY→SENDING→EXECUTED로 진행되므로
+  // "READY 또는 그 이후 상태" 모두 허용 (review_until은 L2에 없음).
+  check(
+    "상태 조회 READY~EXECUTED + review_until null",
+    ["READY", "SENDING", "EXECUTED"].includes(statusRes?.status) &&
+      statusRes?.review_until === null,
+    JSON.stringify(statusRes)
+  );
 
   const revokeRes = await restFlow("POST", `/api/owner/delegations/${flowDelegationId}/revoke`, {
     token: ownerToken,

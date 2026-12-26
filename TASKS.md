@@ -61,7 +61,7 @@
 | D3-1 | 세부 계획서 작성 + 사용자 검토(결정 항목 1~5) | [진행] | 2026-12-26 작성, 승인 대기 |
 | D3-2 | S1: migration 004(receipts·smtp_deliveries) + core 서명/메시지 순수 함수 + 단위시험 | [완료] | 2026-12-26 — typecheck 0, 단위 68/68 (core 52: witness 13·message 6신규), migration 004 적용 확인 |
 | D3-3 | S2: witness 서비스(별도 컨테이너) + compose 배선 + 검증 CLI + 통합시험 | [완료] | 2026-12-26 — witness 8/8(/tmp 모드), 전체 통합 55+1skip, 키 볼륨 격리 확인 |
-| D3-4 | S3: worker(ACK 펌프·sweep·선점·전송·회수) + 실행 통합시험(RS-T04/05-fast/08/09/14/19) | [대기] | fast-forward 기법(D-8 하네스 DB) |
+| D3-4 | S3: worker(ACK 펌프·sweep·선점·전송·회수) + 실행 통합시험(RS-T04/05-fast/08/09/14/19) | [완료] | 2026-12-26 — 통합 63건(61 pass+2 skip), T19 전용 run 7/7, smoke 48/48 |
 | D3-5 | S4: veto 엔드포인트 + 경쟁조건(RS-T13) + GMAIL_SMTP 게이트(RS-T18) + T15/T20 | [대기] | veto_too_late, config 차단, outbox 검증 |
 | D3-6 | S5: L3 실측 60초(RS_TEST_SLOW) + smoke 확장 + 전체 게이트 + TEST-REPORT-D3 | [대기] | 권위 실행 1회 |
 

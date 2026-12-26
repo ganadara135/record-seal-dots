@@ -46,6 +46,28 @@ export interface AppConfig {
   sessionSweepMs: number;
   bodyLimitBytes: number;
   rateLimit: RateLimitConfig;
+  /* ---------- RS-D3: Witness/Executor (계획서 §4.3~§4.6) ---------- */
+  /** Witness 내부 URL (compose 네트워크 전용 — 터널 미노출). */
+  witnessUrl: string;
+  /** Witness 내부 bearer 시크릿 — 빈 값이면 ACK 펌프 비활성(RS-T09 경로: WAITING_ACK 유지→만료 EXPIRED). 로그 금지. */
+  witnessSecret: string;
+  /** 검토시간(초) — PLAN §4.3 step 5 시험값 60. */
+  reviewWindowSeconds: number;
+  /** worker tick 주기(ms). */
+  workerIntervalMs: number;
+  /** stuck SENDING 회수 유예(ms) — claimed_at 기준. 오발해도 안전측(PLAN §5.2). */
+  sendingGraceMs: number;
+  /** SMTP 전송 모드 — D3은 TEST_DOUBLE 기본, GMAIL_SMTP는 D5 실발송(게이트는 S4). */
+  smtpTransportMode: "TEST_DOUBLE" | "GMAIL_SMTP";
+  /** GMAIL_SMTP 실발송 활성화 — 기본 false(오발송 물리적 차단, 계획서 D-6). */
+  smtpEnabled: boolean;
+  /** TEST_DOUBLE 결함 주입 모드 (RS-T19) — accept|reject|ambiguous|crash. */
+  testDoubleMode: "accept" | "reject" | "ambiguous" | "crash";
+  smtpHost: string;
+  smtpPort: number;
+  smtpUser: string;
+  /** SMTP 앱 비밀번호 — 비밀(로그 금지). */
+  smtpPass: string;
 }
 
 function parsePort(raw: string): number {
@@ -80,6 +102,15 @@ function optionalString(raw: string | undefined): string | undefined {
   return trimmed === undefined || trimmed === "" ? undefined : trimmed;
 }
 
+/** RS-D3 — 열거형 env 파싱 (허용 값 외에는 기본값 + 경고는 호출 측 책임). */
+function parseEnum<T extends string>(raw: string | undefined, allowed: readonly T[], fallback: T): T {
+  const trimmed = raw?.trim();
+  if (trimmed !== undefined && (allowed as readonly string[]).includes(trimmed)) {
+    return trimmed as T;
+  }
+  return fallback;
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const port = parsePort(env.PORT ?? "8787");
   const keycloakIssuer = requireString(env, "KEYCLOAK_ISSUER").replace(/\/+$/, "");
@@ -107,5 +138,22 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       max: parsePositiveInt(env.RATE_LIMIT_MAX, 300),
       timeWindowMs: parsePositiveInt(env.RATE_LIMIT_WINDOW_MS, 60 * 1000),
     },
+    // RS-D3: Witness/Executor (계획서 §4.3~§4.6)
+    witnessUrl: optionalString(env.WITNESS_INTERNAL_URL) ?? "http://witness:8090",
+    witnessSecret: optionalString(env.WITNESS_INTERNAL_SECRET) ?? "",
+    reviewWindowSeconds: parsePositiveInt(env.RS_REVIEW_WINDOW_SECONDS, 60),
+    workerIntervalMs: parsePositiveInt(env.RS_WORKER_INTERVAL_MS, 1000),
+    sendingGraceMs: parsePositiveInt(env.RS_SENDING_GRACE_MS, 120_000),
+    smtpTransportMode: parseEnum(env.SMTP_TRANSPORT_MODE, ["TEST_DOUBLE", "GMAIL_SMTP"] as const, "TEST_DOUBLE"),
+    smtpEnabled: env.RS_SMTP_ENABLED === "true",
+    testDoubleMode: parseEnum(
+      env.RS_TEST_DOUBLE_MODE,
+      ["accept", "reject", "ambiguous", "crash"] as const,
+      "accept"
+    ),
+    smtpHost: optionalString(env.RS_SMTP_HOST) ?? "",
+    smtpPort: parsePositiveInt(env.RS_SMTP_PORT, 587),
+    smtpUser: optionalString(env.RS_SMTP_USER) ?? "",
+    smtpPass: optionalString(env.RS_SMTP_PASS) ?? "",
   };
 }

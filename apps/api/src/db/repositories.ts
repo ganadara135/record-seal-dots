@@ -308,7 +308,7 @@ async function insertRequest(
 }
 
 /** 상태 전이 — core assertTransition 검증 후 조건부 UPDATE(경합 시 0행 → 오류). */
-async function transitionRequest(
+export async function transitionRequest(
   client: PoolClient,
   requestId: string,
   from: RequestStatus,
@@ -325,7 +325,7 @@ async function transitionRequest(
 }
 
 /** 감사 이벤트 append — prev_digest 체인 (해당 request의 직전 이벤트 기준). */
-async function appendAudit(
+export async function appendAudit(
   client: PoolClient,
   input: {
     requestId: string;
@@ -702,6 +702,8 @@ function isUniqueViolation(err: unknown): boolean {
     (err as { code?: unknown }).code === "23505"
   );
 }
+
+export { isUniqueViolation };
 
 async function rollbackQuietly(client: PoolClient): Promise<void> {
   try {
