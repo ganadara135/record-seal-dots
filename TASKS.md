@@ -82,7 +82,7 @@
 | D4-1 | 세부 계획서 작성 + 사용자 검토(결정 항목 1~5) | [완료] | 2026-12-26 전체 승인(권장안 그대로) |
 | D4-2 | S1: contracts 확장 + Owner 읽기 API 3종 + 도구 문구 보강 + 통합시험 | [완료] | 2026-12-26 — 단위 79/79, 통합 80건(79 pass+1 skip), smoke 52/52, typecheck 0 |
 | D4-3 | S2: rs-owner public+PKCE 전환 + portal 앱(owner 화면) + 정적 호스팅 | [완료] | 2026-12-26 — ACAO 실측(R-1 해소), 구조검증, smoke 52/52, 회귀 47/47. 잔여: 사용자 브라우저 로그인(터널 필요) |
-| D4-4 | S3: Agent Portal(rs-agent-web) + 이원화 격리 통합시험 | [대기] | 결정 5 승인됨 — rs-second-client(.env 시크릿 추가 필요) |
+| D4-4 | S3: Agent Portal(rs-agent-web) + 이원화 격리 통합시험 | [진행] | 2026-12-27 — rs-agent-web+Agent 화면 완료(구조 검증), isolation.test.mjs 8건 작성. 잔여: RS_SECOND_CLIENT_SECRET(.env) 후 시험 실행 |
 | D4-5 | S4: 전체 게이트 + 수동 브라우저 E2E + TEST-REPORT-D4 | [대기] | E2E는 사용자 실행(결정 4) |
 
 ## 이관 메모 (RS-D0 → RS-D1)

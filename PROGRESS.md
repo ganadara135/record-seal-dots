@@ -941,3 +941,33 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
   (단일 principal — 계획서 조사 메모).
 - 다음 S3(D4-4): rs-agent-web 클라이언트 + Agent 화면(scope/요청 생성/상태
   조회) + rs-second-client 이원화 격리 통합시험(.env 시크릿 1종 사용자 추가).
+
+### 2026-12-27 — RS-D4 S3 진행: Agent Portal + 이원화 준비 (속기 30)
+
+- S2 잔여(사용자 브라우저 로그인) **확인됨** — S2 완료 처리.
+- bootstrap.mjs:
+  - **rs-agent-web**(public+PKCE S256+webOrigins `+`, redirectUris 2종
+    `/portal/agent/callback`, default scopes rs.tools.read/write — Owner
+    스코프 미부여 → Owner API 403). 구조 검증: publicClient=true, pkce S256,
+    webOrigins ["+"], secret null, default [rs.tools.write, rs.tools.read].
+  - **rs-second-client**(service account — RS_SECOND_CLIENT_SECRET 조건부:
+    미설정 시 생략+경고, compose `:-` 기본값으로 기동 비차단). 현재 스택에서
+    생략 경고 확인됨 — 사용자 시크릿 추가 대기.
+- Portal: App.tsx 영역 라우팅(callback 경로로 owner/agent 판별 — logical
+  분리, Keycloak SSO 공유 한계는 ADR-002 보강 절에 문서화) + AgentApp 3탭
+  (scope/요청 생성/상태 조회 — 기존 /api/agent/* 재사용, 백엔드 신규 0).
+  ApiError.requestId(DENIED request_id 표시) 추가.
+- isolation.test.mjs 8건(ISO-1~8): A/B 연결 분리(connection 상이), A 긍정
+  데이터(위임+L1 EXECUTED), B 목록 비노출(위임/요청), B의 A 직접 접근 404
+  매트릭스(intent/connection 등록·상세·receipt·veto·agent 조회), B 시도 후
+  A 데이터 온전, 양수 통제(B 자기 흐름 200 / A 자기 상세 200).
+  **전제: RS_SECOND_CLIENT_SECRET — 사용자 .env 추가 필요**(미설정 시
+  test.before 명확 실패, skip 아님).
+- compose.yaml: kc-bootstrap/api에 RS_SECOND_CLIENT_SECRET 배선(`:-` 기본).
+  .env.example placeholder 추가. ADR-002 §2 표에 rs-agent-web/rs-second-client 행.
+- 게이트: typecheck 0(5패키지), vite build 448ms, 단위 79/79, smoke **52/52**,
+  회귀 auth 9/delegation 20/mcp-tools 10/owner-portal 8 — 전체 green.
+- 잔여(사용자 → 이어서 실행): ① `.env`에 RS_SECOND_CLIENT_SECRET 추가
+  (생성: `node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"`
+  — URL-safe hex) ② 스택 재시작(kc-bootstrap이 rs-second-client 생성) ③
+  isolation.test.mjs 실행 → S3 완료 판정.

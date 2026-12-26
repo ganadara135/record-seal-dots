@@ -36,6 +36,8 @@
 |---|---|---|---|---|
 | `rs-agent` | ChatGPT MCP 커넥터 | authorization code + PKCE | `rs.tools.read`, `rs.tools.write` | audience: api. write 스코프의 실제 도구(rs_request_action)는 D2 |
 | `rs-owner` | Owner Portal 로그인 (D4) | authorization code + **PKCE S256 (public — D4 S2 전환)** | `rs.owner` | Agent 토큰은 Owner API 거부(PLAN.md §6.2). 브라우저 SPA는 secret 보관 불가 — "D4 S2 보강" 참조 |
+| `rs-agent-web` | Agent Web Portal 로그인 (D4 S3 — 경로 B 대체 접점) | authorization code + PKCE S256 (public) | `rs.tools.read`, `rs.tools.write` | Owner 스코프 미부여 → Owner API 403. 최소 화면(scope/요청 생성/상태 조회 — PLAN §7) |
+| `rs-second-client` | 이원화 격리 통합시험 (D4 S3 — 시험 전용) | service account (client_credentials) | 요청 기반 `rs.tools.*`/`rs.owner` | 제2 principal(isolation.test.mjs). RS_SECOND_CLIENT_SECRET 미설정 시 미생성 |
 
 - OAuth subject → server-side mapping으로 principal 식별(봉봉 신원 비신뢰 —
   PLAN.md §4.1). agent_connections.row에 연결 이력 기록.
