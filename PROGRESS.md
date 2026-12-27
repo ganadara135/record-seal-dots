@@ -1274,3 +1274,27 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
 - 콘솔 UI 관찰(런북 기록): iframe(sandbox-maui-preact-container) 내부
   controls, selection-card 라디오(force click 무효 → text selector),
   password manager popup 간헐 차폐(Escape 제거), Free Trial 배너.
+
+### 2026-12-28 — Oracle 재시도 세션: 콘솔 세션 만료 → 재로그인 → 마법사 재구성 → 용량 재차단 (속기 41)
+
+- 사용자 "재시도" → Create 재시도 2회 모두 **"Out of capacity A1.Flex AD-1"**
+  (2/12·1/6 동일). 1시간 간격 automation job 등록(1회 발화 후 종료됨).
+- 지역 변경 검토(사용자 질문): Oracle 문서 확인 결과 **불가** — home region
+  불변("can't change after provisioned"), Always Free 컴퓨트는 home region
+  한정, Trial tenancy는 단일 리전 구독, Tokyo는 AD 1개(AD 전환 대안 없음).
+  2026-07부터 Always Free A1 할량 반감(4/24 → **2/12**) 확인 — 현재 요청이
+  최대치. PAYG 전환 시 home 외 리전 과금(~$30/월 수준) — 사용자 승인 필요,
+  미전환. **결론: Tokyo 대기 유지**.
+- job 1회 발화 후 **콘솔 세션 만료** 발견(모든 탭 sign-in 리다이렉트) →
+  handoff 7분 타임아웃 → job pause 시도(이미 done) → 사용자에게 재로그인
+  요청. 사용자 "재로그인함" 확인.
+- **마법사 재구성**(탭 504978718): name/image(Ubuntu 24.04 Minimal
+  aarch64)/shape(A1.Flex 2/12)/네트워크(rs-dots-vcn·subnet·public IPv4 ON)/
+  SSH 공개키 paste — Review **4 of 4** 확인 후 Create → **여전히
+  "Out of capacity AD-1"**. 폼 상태 보존(6개 필드 검증 완료).
+- **automation job v2** 등록(`aut_2b99f2984001SwoLCOg89xKd2H`, 1시간 간격,
+  7일 만료): 마법사 탭 감지 → popup Escape → Review 이동 → Create →
+  capacity 에러 무음 재시도 / 성공 시 Phase 2 onward 자동 지시.
+- 콘솔 UI 관찰 추가: 단계 이동은 **Next 버튼** 기준으로 함(스텝 버튼 직접
+  클릭은 간헐 무효), accordion 재빌드 시 **SSH 키 값 유실** 발생(재입력
+  필요), password manager popup이 Create 직전에도 간헐 등장(Escape로 제거).

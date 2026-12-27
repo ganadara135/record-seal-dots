@@ -71,7 +71,7 @@
 | ID | 작업 | 상태 | 비고 |
 |---|---|---|---|
 | ORB-1 | ADR-004 + 배포 런북 작성 | [완료] | 2026-12-26 — docs/ADR-004-DEPLOY-ORACLE.md(승인), docs/DEPLOY-ORACLE-SETUP.md. 확인 4건: 형상 2 OCPU/12GB·비밀 복사·zip+scp·Ubuntu 24.04 |
-| ORB-2 | Oracle VM 생성 + Docker 설치 | [진행] | 2026-12-28 — 네트워크 구성 완료(VCN/subnet/IGW/라우트), 인스턴스 마법사 작성 완료( Ubuntu 24.04 Minimal aarch64, A1.Flex, SSH키, public IP ON) — **A1 용량 차단(AD-1 out of capacity, AD-2/3 미제공)** — 재시도 대기. Docker 설치(Phase 2)는 VM 후 |
+| ORB-2 | Oracle VM 생성 + Docker 설치 | [진행] | 2026-12-28 — 네트워크 구성 완료(VCN/subnet/IGW/라우트), 마법사 2차 재구성 완료(Ubuntu 24.04 Minimal aarch64, A1.Flex 2/12, SSH키, public IP ON — Review 4/4) — **A1 용량 재차단(AD-1 out of capacity ×3+)** — 지역 변경은 home region 고정으로 불가(속기 41) — **1시간 간격 자동 재시도 job v2 가동**. Docker 설치(Phase 2)는 VM 후 |
 | ORB-3 | 코드/.env 전달 + 스택 배포 + 검증 + SMTP egress 실측 | [대기] | 런북 Phase 3~6 — 터널 기동은 외부 공개(사용자 승인). 코드 전달 = git clone (public 저장소 — 2026-12-28, 자격증명 불필요) |
 | ORB-4 | 전환(cutover) + D5 준비 (플러그인 재등록·dots 재시험) | [대기] | 런북 Phase 7~8 — 로컬 볼륨 보존(down -v 금지), 단일 환경 원칙 |
 
