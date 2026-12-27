@@ -42,7 +42,7 @@
 | RS-D3 | Witness ACK, 상태 전이, veto/철회, Gmail SMTP Executor (테스트 Double 우선) | [완료] — 2026-12-26 (TEST-REPORT-D3 로컬 게이트 PASS: 가짜 SMTP·자격증명 게이트·실행/차단/경쟁조건, 터널 미기동) |
 | RS-D4 | Owner/Agent Portal, MCP 도구 완성 | [진행] — S1~S3 완료, S4 자동 게이트 green. 잔여: 수동 E2E + TEST-REPORT-D4 최종 판정 |
 | RS-ORB | Oracle Cloud Free Tier 이전 (D5 착수 전) — ADR-004 + 실행 런북 | [대기] — ADR-004 승인(2026-12-26), ORB-2~4 사용자 실행 대기 |
-| RS-D5 | 실제 봉봉 연결, 승인된 SMTP 실발송·거부 시나리오 | [대기] |
+| RS-D5 | 실제 봉봉 연결, 승인된 SMTP 실발송·거부 시나리오 | [진행] — 세부 계획서 v1.0 작성(2026-12-27), 승인 대기 |
 | RS-D6 | 오류·호환성 보완, 실증 영상, 보안 정리 | [대기] |
 
 ### RS-D2 세부 작업 (세부 계획서 docs/RS-D2-Detailed-Plan-v1.0.md — 승인 대기)
@@ -81,9 +81,19 @@
 |---|---|---|---|
 | D4-1 | 세부 계획서 작성 + 사용자 검토(결정 항목 1~5) | [완료] | 2026-12-26 전체 승인(권장안 그대로) |
 | D4-2 | S1: contracts 확장 + Owner 읽기 API 3종 + 도구 문구 보강 + 통합시험 | [완료] | 2026-12-26 — 단위 79/79, 통합 80건(79 pass+1 skip), smoke 52/52, typecheck 0 |
-| D4-3 | S2: rs-owner public+PKCE 전환 + portal 앱(owner 화면) + 정적 호스팅 | [완료] | 2026-12-26 — ACAO 실측(R-1 해소), 구조검증, smoke 52/52, 회귀 47/47. 잔여: 사용자 브라우저 로그인(터널 필요) |
+| D4-3 | S2: rs-owner public+PKCE 전환 + portal 앱(owner 화면) + 정적 호스팅 | [완료] | 2026-12-26 — ACAO 실측(R-1 해소), 구조검증, smoke 52/52, 회귀 47/47. 사용자 브라우저 로그인 확인됨 |
 | D4-4 | S3: Agent Portal(rs-agent-web) + 이원화 격리 통합시험 | [완료] | 2026-12-27 — isolation 8/8(2회 연속), rs-agent-web 구조 검증, smoke 52/52 + 회귀 47/47 |
-| D4-5 | S4: 전체 게이트 + 수동 브라우저 E2E + TEST-REPORT-D4 | [진행] | 2026-12-27 — 전체 게이트 재실행 green(통합 87건, smoke 52/52), TEST-REPORT-D4 자동 섹션 완료. E2E 중 Keycloak 26 sub 수정(속기 33) — 재개: 재로그인 + E-2 재등록 |
+| D4-5 | S4: 전체 게이트 + 수동 브라우저 E2E + TEST-REPORT-D4 | [진행] | 2026-12-27 — 전체 게이트 재실행 green(통합 87건, smoke 52/52), TEST-REPORT-D4 자동 섹션 완료. E2E 중 Keycloak 26 sub 수정(속기 33) — 재개: 재로그인 + E-2 재등록. 잔여 veto/audit 검증은 D5 T-C/T-D 흡수 예정(D5 계획서 결정 3) |
+
+### RS-D5 세부 작업 (docs/RS-D5-Detailed-Plan-v1.0.md — 승인 대기)
+
+| ID | 작업 | 상태 | 비고 |
+|---|---|---|---|
+| D5-1 | 세부 계획서 작성 + 사용자 검토(결정 항목 1~4) | [진행] | 2026-12-27 작성, 승인 대기 |
+| D5-2 | S1: 준비·연결 (환경/수신처 반영, egress probe, 플러그인 재등록, 위임) | [대기] | 전제: Gmail 앱 비밀번호(사용자) |
+| D5-3 | S2: T-A~T-E 시나리오 실행 (실발송) + 수신 대조 (RS-T21) | [대기] | §11.3 양식 기록 |
+| D5-4 | S3: 정량 반복(§11.2) + RS-T16 부분 리뷰 + 서버 대조 | [대기] | d2-verify/witness-verify |
+| D5-5 | S4: 정리(SMTP 비활성/폐기) + TEST-REPORT-D5 + D4 보강·최종 판정 | [대기] | |
 
 ## 이관 메모 (RS-D0 → RS-D1)
 
