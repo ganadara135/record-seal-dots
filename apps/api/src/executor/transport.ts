@@ -157,12 +157,17 @@ export class GmailTransport implements Transport {
         messageId: message.message_id,
         text: message.body,
       });
-      // 접수 확인 — Message-ID는 서버 발급 값이 아닌 our 값 재사용(증거 일관성)
-      void info;
+      // 접수 확인 — nodemailer sendMail resolve = SMTP 서버가 메시지를 접수한
+      // 경우만(DATA 완료 + 250). EXECUTED/accepted_at 기록의 조건이 된다
+      // (worker recordSendOutcome accepted 분기 — 감사 증거).
+      // responseCode = 실제 서버 응답 원문(smtp_response_code 열, RS-T21 대조
+      // 증거) — 하드코딩 금지. Message-ID는 our 값 재사용(서버가 발급하지 않는
+      // 헤더를 우리가 설정 — 증거 일관성).
+      const rawResponse = typeof info.response === "string" ? info.response.trim() : "";
       return {
         kind: "accepted",
         messageId: message.message_id,
-        responseCode: "250 accepted (gmail-smtp)",
+        responseCode: rawResponse === "" ? "250 accepted (gmail-smtp, no response text)" : rawResponse,
       };
     } catch (err) {
       const code =

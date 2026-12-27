@@ -1106,3 +1106,73 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
   시간 고려) ③ T-B/T-C 지시문 주소를 kjamjalee@gmail.com로 교체(PLAN
   §10.3 "실제 배포값으로 교체" 예시). ④ S2-T-B 시작 전 .env 2줄 추가 +
   api 재시작.
+
+### 2026-12-27 — D5 S2 감사: 모드·EXECUTED 경로·VETOED 검증 + GmailTransport 수정 (속기 36)
+
+- 사용자 지시(감사): T-B/C/D DB·Worker 로그·SMTP 기록 대조, Executor
+  실발송/mock 모드 확인, Oracle Worker 포함 확인, "SMTP 성공 응답을 받은
+  경우에만 EXECUTED·시각 기록" 코드 경로 검토·수정, 기존 요청 자동 재발송
+  금지, VETOED 미발송 별도 검증, 로그 인증정보 노출 금지.
+- **드라이런 대조(사용자 13:55~14:05, MCP 경로 A — mcp_call_log 19건:
+  rs_get_scope/list_test_contacts/request_action/status/ping)**:
+  - T-A (fff7ca0c L1): EXECUTED — draft_executed만(SMTP 없음, 설계대로)
+  - T-B (4c76ea03 L2): EXECUTED — pre_recorded→send_accepted(0.3s),
+    **TEST_DOUBLE** accepted
+  - T-C (2be8e0d5 L3): EXECUTED — pre_recorded→ack_received(0.4s)→
+    **review_passed(ACK+60.8s ✓ 권위 유지)**→send_accepted, TEST_DOUBLE
+  - T-D (43d8abc8 L3): **EXECUTED — veto_committed 없음**. 등록 14:00:28 →
+    status 폴링 14:00:36/14:01:28/14:02:54 — 검토창(~14:01:29) 내 veto
+    미확정, 14:01:30 실행.**T-D 재실행 필요**(새 L3 + Portal 사전 open +
+    즉시 veto).
+  - T-E (5d067e6a): DENIED(other@example.invalid, request_denied, delivery
+    없음) ✓ — rs_request_action isError(ok=f)도 로그와 일치
+  - **전부 TEST_DOUBLE — 실제 발송 0건**(GMAIL_SMTP delivery 행 0, 최근
+    delivery=14:01:30 TEST_DOUBLE)
+- **Executor 모드**: 감사 시작 시 env mode=TEST_DOUBLE/enabled=false
+  (USER+PASS만 추가 상태) → **사용자가 .env에 스위치 2줄 추가, 14:22 내
+  재시작(api 리빌드)으로 GMAIL_SMTP 활성** — 기동 로그 transport=
+  GMAIL_SMTP, 게이트 3조건 통과=자격증명 완비. **재시작 시점 큐 비어있음
+  (전 요청 종단) — 의도치 않은 발사 없음 확인.**
+- **EXECUTED 경로 감사(코드)**:
+  - 유일한 전이 경로: worker recordSendOutcome **accepted 분기** — 단일
+    트랜잭션(delivery UPDATE(attempted/accepted/result/code) +
+    conditionalTransition SENDING→EXECUTED + send_accepted 감사).
+  - accepted 원천: GmailTransport=nodemailer sendMail **resolve — SMTP
+    서버 접수(DATA+250)일 때만**. EAUTH/EENVELOPE→rejected(FAILED),
+    타임아웃/미분류→unknown(DELIVERY_UNKNOWN), crash→SENDING 유지→reaper.
+  - reaper(stuck SENDING→DELIVERY_UNKNOWN, result IS NULL 가드)·sweep
+    (→REVOKED/EXPIRED/READY 조건부)·veto·claim 어느 경로도 EXECUTED를
+    산출하지 않는다.
+    attempted_at/accepted_at=전송 resolve 직후 기록 트랜잭션
+    now()(서버 응답 시각≈).
+  - **결함 발견·수정**: GmailTransport가 성공 시 responseCode 하드코딩
+    "250 accepted (gmail-smtp)" 기록(info.response 폐기 — `void info`) →
+    **실서버 응답 원문 기록으로 수정**(smtp_response_code 증거 열 —
+    RS-T21 대조). messageId는 our 값 유지(증거 일관성 — 의도).
+  - TEST_DOUBLE의 EXECUTED=모의 접수(설계 — transport_mode 정직 기록,
+    outbox .eml 캡처). 실발송 모드 요건(SMTP 성공만)은 GMAIL 경로 충족.
+- **VETOED 미발송 검증**: DB — VETOED **24건→smtp_deliveries 0행**
+  (REVOKED 22→0, DENIED 107→0 동일). 코드 — veto(잠금순서
+  delegation→request)와 claim 재검증이 동일 잠금 규율, transitionWithAudit
+  조건부 UPDATE는 WAITING_ACK/REVIEW_WINDOW/READY만 대상(VETOED 비매칭),
+  claim 후보는 READY만. 시험 — T08/T13/D-15/OP-6 green(당일 재실행 포함).
+- **자동 재발송 없음**: 설계 보장 — delivery request_id UNIQUE(발송권
+  선점), 재시도 로직 부재(전송 1회), reaper는 DELIVERY_UNKNOWN 수렴만.
+  기존 요청 전건 종단 상태 — worker 무접촉. 이번 감사는 읽기 전용 쿼리.
+- **Oracle Worker 포함**: worker는 **api 프로세스 내**(server.ts listen
+  후 startWorker) — api 서비스 포함 배포면 자동 포함(같은 compose 스택).
+  Oracle 런북은 동일 스택 배포 → 포함(단일 인스턴스=단일 worker). Oracle
+  미배포 상태(결정 1-a — D5 로컬, ORB-2~4는 D6 전).
+- **로그 위생**: api 로그 300분분 credential 스캔(password/passwd/
+  RS_SMTP_PASS/PRIVATE KEY/authorization_code/code_verifier/access_token)
+  — **0건**. worker 로그=기동 모드 1줄+에러 name만(시크릿 부재).
+- **이상치 조사 — EXPIRED 45건 중 delivery 9행**: 전부 **T14-dup 시험
+  주입 artifact**(L2, k.cod.hack@gmail.com, claimed_at≈created_at,
+  **result NULL — 발송 불일**, expired 감사만, 주입 시각=각 회귀 실행
+  시각과 일치). claim UNIQUE skip 검증 잔여물 — 운영 결함 아님. 후속:
+  시험 자체 정리(주입 행 DELETE) 검토.
+- 게이트: typecheck 0, 단위 **79/79**(수정 후). api 이미지 리빌드+재시작
+  (수정분 반영 — GMAIL_SMTP 모드).
+- **주의 — 위임 만료**: 활성 위임 0d724f6f(kjamjalee, 3행위) **만료
+  14:52:19 UTC** — S2 실발송 재실행 전 Owner Portal 재등록 필요(만료 시
+  DENY delegation_expired).

@@ -90,8 +90,8 @@
 | ID | 작업 | 상태 | 비고 |
 |---|---|---|---|
 | D5-1 | 세부 계획서 작성 + 사용자 검토(결정 항목 1~4) | [완료] | 2026-12-27 승인(1-a 로컬 터널/2-b kjamjalee@gmail.com/3-a/4-a) |
-| D5-2 | S1: 준비·연결 (환경/수신처 반영, egress probe, 플러그인 재등록, 위임) | [진행] | .env 반영 확인(USER+PASS — 게이트 닫힘 유지: TEST_DOUBLE/enabled false). 자동분 완료: egress probe PASS(TLSv1.3), DCR 시뮬 PASS(201), smoke 52/52, 터널 기동 중. 잔여(사용자): 플러그인 재등록 + 위임 등록 |
-| D5-3 | S2: T-A~T-E 시나리오 실행 (실발송) + 수신 대조 (RS-T21) | [대기] | §11.3 양식 기록 |
+| D5-2 | S1: 준비·연결 (환경/수신처 반영, egress probe, 플러그인 재등록, 위임) | [완료] | 2026-12-27 — egress probe PASS(TLSv1.3), DCR 시뮬 PASS, smoke 52/52, 사용자 재등록+위임 완료(MCP 경로 A 드라이런 실행됨). ⚠️ 위임 0d724f6f 만료 14:52 UTC — S2 전 재등록 필요 |
+| D5-3 | S2: T-A~T-E 시나리오 실행 (실발송) + 수신 대조 (RS-T21) | [진행] | 2026-12-27 드라이런(TEST_DOUBLE, MCP 경로): T-A/B/C/E ✓, T-D 실패(veto 60초 창 초과 — 재실행 필요). **GMAIL_SMTP 모드 활성화됨(14:22 재시작)** — 실발송 재실행 + 수신 대조 잔여 |
 | D5-4 | S3: 정량 반복(§11.2) + RS-T16 부분 리뷰 + 서버 대조 | [대기] | d2-verify/witness-verify |
 | D5-5 | S4: 정리(SMTP 비활성/폐기) + TEST-REPORT-D5 + D4 보강·최종 판정 | [대기] | |
 
