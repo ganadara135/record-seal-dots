@@ -1,6 +1,8 @@
 # RS-D5 세부 계획서 v1.0
 
-- 상태: **작성 완료 — 사용자 승인 대기** (§8 결정 항목 1~4 승인 후 S1 착수)
+- 상태: **승인** (2026-12-27 — §8 결정 항목 1~4 권장안 그대로 승인: 1-a 로컬
+  터널(Oracle은 D6 전 이전), 2-b 별도 수신처 kjamjalee@gmail.com(PLAN §3
+  사용자 승인), 3-a D4 보강 T-C/T-D 흡수, 4-a 부정 시험 포함)
 - 작성: OpenCode (2026-12-27)
 - 상위 문서: PLAN.md §2.1~2.3(승인 경계)·§3(범위)·§6.3(SMTP 집행 경계)·§9(RS-D5)·§10(시연 절차)·§11(인수 시험)·§12(운영 원칙),
   docs/ADR-004-DEPLOY-ORACLE.md, docs/D1-CHATGPT-OAUTH-SETUP.md
@@ -207,12 +209,12 @@ S1 재시작 후 smoke 1회 재실행 (TEST_DOUBLE 모드 호스트 확인).
 
 ---
 
-## 8. 사용자 결정 항목 (승인 대기)
+## 8. 사용자 결정 항목 (2026-12-27 승인 — 1-a / 2-b / 3-a / 4-a)
 
 | # | 항목 | 선택지 | 권장 |
 |---|---|---|---|
 | 1 | **실행 환경** | (a) 로컬 터널 — 즉시 착수, Oracle은 D6 전 이전 (ADR-004 시점 조정 기록) (b) ADR-004 원안대로 Oracle 먼저 (ORB-2: 사용자가 VM 프로비저닝) | **(a)** — D5 핵심(실발송+수신 대조)은 환경 무관, A1 용량 리스크 제거 |
-| 2 | **실발송 수신처** | (a) k.cod.hack@gmail.com 자기 발송 (PLAN 고정 기본) (b) kjamjalee@gmail.com 등 별도 주소 (사용자 승인 — inbox 증거 명확) | (b) 가능하면 — self-send는 보낸메일/conversations 혼란(§6.3.4), 단 PLAN 기본은 (a) |
+| 2 | **실발송 수신처** | (a) k.cod.hack@gmail.com 자기 발송 (PLAN 고정 기본) (b) kjamjalee@gmail.com 등 별도 주소 (사용자 승인 — inbox 증거 명확) | **(b) 승인됨** — self-send는 보낸메일/conversations 혼란(§6.3.4), 단 PLAN 기본은 (a) |
 | 3 | **D4 마감 보강 방식** | (a) Portal veto/audit 검증을 D5 T-C/T-D에 흡수 → TEST-REPORT-D4 보완 후 판정 (b) 사용자가 E2E(E-4/E-5) 추가 수행 후 D4 판정 → D5 | **(a)** — 동일 경로의 중복 시험 회피 |
 | 4 | **부정 시험 (잘못된 비밀번호 → FAILED)** | (a) 포함 — 실제 SMTP 호출 1회(발송 0)로 GMAIL 모드 게이트 실증 (b) 생략 | **(a)** — RS-T18 GMAIL 모드 실증 가치, 안전(발송권 미소모) |
 

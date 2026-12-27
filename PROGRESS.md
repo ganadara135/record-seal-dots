@@ -1075,3 +1075,34 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
 - .env.example: RS-D5 SMTP placeholder 섹션 추가(PLAN §6.3.1 요건 —
   3중 게이트·TLS 필수·폐기 절차 주석).
 - TASKS.md: RS-D5 행 [진행] + D5-1~D5-5 세부 작업.
+
+### 2026-12-27 — RS-D5 승인 + S1 자동분 완료 (속기 35)
+
+- 사용자 결정 4건 승인(권장안 그대로): ① 로컬 터널 실행 — Oracle(ORB-2~4)는
+  D6 전 이동(ADR-004 시점 조정.note) ② 실발송 수신처 **kjamjalee@gmail.com**
+  (별도 수신처 사용자 승인 — PLAN §3) ③ D4 마감 보강을 T-C/T-D 흡수
+  ④ 부정 시험(잘못된 비밀번호→FAILED) 포함.
+- Gmail 앱 비밀번호 .env 반영(사용자 — OpenCode 열람 안 함). env 확인
+  (비민감값만): mode=TEST_DOUBLE, enabled=false — **게이트 닫힘 유지**
+  (USER+PASS만 추가, pass len 19). 실발송 스위치(SMTP_TRANSPORT_MODE=
+  GMAIL_SMTP + RS_SMTP_ENABLED=true)는 S2-T-B 시작 시 사용자가 추가 +
+  재시작 (PLAN §6.3 명시 활성화).
+- 안전 확인: requests 전부 종단 상태(READY/WAITING_ACK/SENDING 0건) —
+  재시작 시 의도치 않은 발사 위험 없음. 터널은 이미 기동 중(E2E부터
+  사용자 유지).
+- S1 자동분 결과:
+  - api 재시작(.env 반영) + env 확인 완료
+  - **egress probe PASS**: 587 outbound → 220 배너 → EHLO(STARTTLS
+    advertised, 9라인) → STARTTLS 220 → **TLSv1.3**(TLS_AES_256_GCM_SHA384,
+    CN=smtp.gmail.com, 인증서 2027-02-22까지). probe 특이사항: TLS 후 Gmail이
+    EHLO 전까지 배너 재전송 안 함 — 검증 목적( 도달성+TLS handshake)은 충족.
+  - **DCR 시뮬 PASS(201)**: S5 콘솔 설정 온전(Trusted Hosts chatgpt.com,
+    Allowed Client Scopes openid, realm defaults) — 시뮬 클라이언트(RS-D5
+    Sim) 즉시 삭제.
+  - **smoke 재실행 52/52** (TEST_DOUBLE 모드 호스트 검증).
+- 잔여(S1 사용자): ① ChatGPT 플러그인 재등록(docs/D1-CHATGPT-OAUTH-SETUP.md
+  — 터널 기동·DCR 설정 온전 → S5 절차 동일) ② Owner Portal 위임 등록
+  (수신처 kjamjalee@gmail.com, 행위 3종 포함, 유효 120분+ — 시나리오 소요
+  시간 고려) ③ T-B/T-C 지시문 주소를 kjamjalee@gmail.com로 교체(PLAN
+  §10.3 "실제 배포값으로 교체" 예시). ④ S2-T-B 시작 전 .env 2줄 추가 +
+  api 재시작.
