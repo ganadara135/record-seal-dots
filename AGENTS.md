@@ -7,7 +7,9 @@
 - **기존 AWS/Lightsail 운영환경, 기존 DB, 기존 블록체인 체인, `demo.sas-security.site`에 접근·변경하지 않는다.**
 - DNS 변경 및 외부 공개(터널 기동, 공개 URL 등록)는 **사용자의 명시적 확인 없이는 진행하지 않는다.**
   문서를 작성하는 것은 허용하지만, 실제로 터널을 기동하거나 외부에 노출하는 것은 사용자 승인 후이다.
-- 원격 저장소에 push하지 않는다 (remote 미설정 상태 유지. 생성/추가도 사용자 승인 후).
+- 원격 저장소: GitHub **public** 저장소 `ganadara135/record-seal-dots` — 사용자 승인(2026-12-28): **public + main push** 허용(솔로 프로젝트).
+  - 비밀정보 **절대 포함 금지** (.env 키·토큰·자격증명 — 히스토리에 포함 금지). `.env`는 gitignore, `.env.example`은 placeholder만 유지.
+  - 공개 노출 범위(사용자 인지): 자체/테스트 이메일 주소가 코드·문서에 포함됨.
 
 ## 비밀정보
 
@@ -20,7 +22,7 @@
 
 - RS-D0 범위: health, /mcp, rs_ping, rs_create_test_record, rs_get_test_record만 제공한다.
 - 도구 추가·인증 도입·SMTP·위임/정책 엔진은 PLAN.md의 단계(RS-D1 이후) 또는 사용자 지시가 있을 때만 추가한다.
-- Gmail 실제 발송 기능은 절대 추가하지 않는다 (PLAN.md §6.3 승인 절차 별도).
+- Gmail 실제 발송은 사용자 명시 승인 시에만 활성화 (PLAN.md §6.3) — 3중 게이트(SMTP_TRANSPORT_MODE + RS_SMTP_ENABLED + 자격증명), 기본 비활성 유지. (RS-D5 실발송 시험 완료 2026-12-27/28 — TEST-REPORT-D5.)
 - 보호 정책·상태 판단은 항상 결정론적 서버 코드에 둔다. AI 추론/프롬프트로 판정하지 않는다.
 
 ## 개발 관행
