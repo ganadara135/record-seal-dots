@@ -1203,3 +1203,21 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
   완결).
 - 다음: **RS-D6 preparation** — Oracle 이전(ORB-2~4, ADR-004 시점 조정:
   D6 전) + 오류·호환성 보완, 실증 영상, 보안 최종 정리.
+
+### 2026-12-28 — Oracle 이전 착수: 터널 중단 + 배포 패키지 준비 (속기 38)
+
+- 사용자 지시: 터널 중단 + Oracle 이전 진행(Free Tier만).
+- **터널 중단**: cloudflared 정지(Exited 0) — 공개 URL mcp/auth.sas-security.site
+  모두 **530**(오리진 미도달) 확인. 외부 노출 종료. 로컬 스택(api/keycloak/
+  postgres/witness)은 루프백 유지(개발용).
+- **배포 패키지**: `rs-dots-deploy.zip`(417KB — git archive HEAD df91c18:
+  tracked 파일만, .env/node_modules/dist 제외 — 비밀 미포함 확인).
+  위치: 임시 디렉터리(사용자 scp용).
+- ADR-004 승인안 재확인: A1.Flex 2 OCPU/12GB 단일 인스턴스, Ubuntu 24.04
+  aarch64, 비밀 .env 복사(핵심 6키 + RS_SECOND_CLIENT_SECRET 선택 — SMTP
+  키는 D6 실발송 시에만, 게이트 기본 닫힘), zip+scp, fresh start, 터널
+  rs-d0 재사용(hostname/DNS 변경 0).
+- **잔여(사용자 — ORB-2)**: VM 프로비저닝(런북 Phase 1~2) 완료 후 보고
+  (VM 공인 IP) → ORB-3~4(전달/배포/검증/전환) 이어서 진행.
+- 정리 잔여 reminder: .env RS_SMTP_ENABLED=false(사용자) + 앱 비밀번호
+  폐기(사용자) + 메일함 정밀 시각 보강(선택).

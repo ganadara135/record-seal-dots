@@ -71,7 +71,7 @@
 | ID | 작업 | 상태 | 비고 |
 |---|---|---|---|
 | ORB-1 | ADR-004 + 배포 런북 작성 | [완료] | 2026-12-26 — docs/ADR-004-DEPLOY-ORACLE.md(승인), docs/DEPLOY-ORACLE-SETUP.md. 확인 4건: 형상 2 OCPU/12GB·비밀 복사·zip+scp·Ubuntu 24.04 |
-| ORB-2 | Oracle VM 생성 + Docker 설치 | [사용자 작업] | A1.Flex 2 OCPU/12GB 권장 — 런북 Phase 1~2 (인바운드는 SSH 22만 유지) |
+| ORB-2 | Oracle VM 생성 + Docker 설치 | [사용자 작업] | A1.Flex 2 OCPU/12GB 권장 — 런북 Phase 1~2 (인바운드는 SSH 22만 유지). 2026-12-28: 배포 패키지 준비 완료(rs-dots-deploy.zip 417KB — git archive df91c18), 터널 중단(530 확인) |
 | ORB-3 | 코드/.env 전달 + 스택 배포 + 검증 + SMTP egress 실측 | [대기] | 런북 Phase 3~6 — 터널 기동은 외부 공개(사용자 승인) |
 | ORB-4 | 전환(cutover) + D5 준비 (플러그인 재등록·dots 재시험) | [대기] | 런북 Phase 7~8 — 로컬 볼륨 보존(down -v 금지), 단일 환경 원칙 |
 
@@ -93,7 +93,7 @@
 | D5-2 | S1: 준비·연결 (환경/수신처 반영, egress probe, 플러그인 재등록, 위임) | [완료] | 2026-12-27 — egress probe PASS(TLSv1.3), DCR 시뮬 PASS, smoke 52/52, 사용자 재등록+위임 완료(MCP 경로 A 드라이런 실행됨). ⚠️ 위임 0d724f6f 만료 14:52 UTC — S2 전 재등록 필요 |
 | D5-3 | S2: T-A~T-E 시나리오 실행 (실발송) + 수신 대조 (RS-T21) | [완료] | 2026-12-27/28 — 실발송 실행: T-A/B/C/E ✓, T-D veto 성공(ACK+2.6s, delivery 0행). GMAIL_SMTP accepted ×2(실서버 응답 원문), 메일함 수신 사용자 보고 |
 | D5-4 | S3: 정량 반복(§11.2) + RS-T16 부분 리뷰 + 서버 대조 | [완료] | 2026-12-28 — 읽기 8/쓰기 5(§11.2 충족), 미승인 수신처 0, d2-verify VERIFY_OK + witness-verify ×2 VERIFY_OK, OpenAI egress IP(9.129.128.x) 확인 |
-| D5-5 | S4: 정리(SMTP 비활성/폐기) + TEST-REPORT-D5 + D4 보강·최종 판정 | [진행] | TEST-REPORT-D5 작성 + TEST-REPORT-D4 보강(RS-D4/D5 PASS). 잔여: 정리 — .env 스위치 비활성(사용자) + 앱 비밀번호 폐기(사용자) + 터널 중단(요청 시) + 메일함 정밀 시각 보강 |
+| D5-5 | S4: 정리(SMTP 비활성/폐기) + TEST-REPORT-D5 + D4 보강·최종 판정 | [진행] | TEST-REPORT-D5 작성 + TEST-REPORT-D4 보강(RS-D4/D5 PASS). 터널 중단 ✓(2026-12-28, 530 확인). 잔여: .env 스위치 비활성(사용자) + 앱 비밀번호 폐기(사용자) + 메일함 정밀 시각 보강(선택) |
 
 ## 이관 메모 (RS-D0 → RS-D1)
 
