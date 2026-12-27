@@ -1176,3 +1176,30 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
 - **주의 — 위임 만료**: 활성 위임 0d724f6f(kjamjalee, 3행위) **만료
   14:52:19 UTC** — S2 실발송 재실행 전 Owner Portal 재등록 필요(만료 시
   DENY delegation_expired).
+
+### 2026-12-28 — RS-D5 완료: 실발송 시나리오 PASS + RS-D4 판정 (속기 37)
+
+- 사용자 보고 "전체 테스트 성공"(실행 2026-12-27 14:46~14:56 UTC) →
+  서버 측 대조(읽기 전용)로 전 증거 확보:
+  - 시나리오 5건: T-A(ac53394e L1 EXECUTED) / T-B(0d99f674 L2 **실발송
+    accepted** 14:47:23) / T-C(b5d228e9 L3 **실발송 accepted** 14:53:10 —
+    ACK+**60.88s** review_passed, §11.2 권위 충족) / T-D(ad597101 L3
+    **VETOED** — veto_committed ACK+2.6s, delivery 0행) / T-E(c9f3e952
+    DENIED)
+  - 실발송 증거: GMAIL_SMTP ×2 — smtp_response_code **실서버 응답 원문**
+    ("250 2.0.0 OK … - gsmtp" ×2, af1e923 수정 효과), Message-ID 요청별
+    고유, **수신처 kjamjalee@gmail.com 단일(미승인 0건)**
+  - 연결 증거: OpenAI egress **9.129.128.x**(api 로그 XFF, 6+ 서브킷) +
+    mcp_call_log 13콜(읽기 8/쓰기 5 — §11.2 정량 충족)
+  - 독립 검증: d2-verify(b5d228e9) **VERIFY_OK**(action_hash 재계산,
+    D-9, 감사 체인), witness-verify(b5d228e9·ad597101) **VERIFY_OK ×2**
+    (Ed25519 서명, action_hash 3자 대조, 스냅샷 필드)
+  - 거부 배제 전수: VETOED 25→0, REVOKED 22→0, DENIED 108→0 delivery 행
+- docs/TEST-REPORT-D5.md 작성(§11.3 양식 기록 포함, 정리 절차 표),
+  TEST-REPORT-D4 E2E 섹션 보강(결정 3-a 흡수) → **RS-D4/D5 판정 PASS**.
+- 정리 잔여(PLAN §12): ① RS_SMTP_ENABLED=false(.env — 사용자) + 재시작
+  (OpenCode) ② 앱 비밀번호 폐기(사용자) ③ 터널 중단(요청 시 실행)
+  ④ 플러그인/DCR 설정 원복은 D6 종료 후 ⑤ 메일함 정밀 시각 보강(RS-T21
+  완결).
+- 다음: **RS-D6 preparation** — Oracle 이전(ORB-2~4, ADR-004 시점 조정:
+  D6 전) + 오류·호환성 보완, 실증 영상, 보안 최종 정리.

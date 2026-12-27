@@ -1,6 +1,7 @@
 # TEST-REPORT-D4.md — RS-D4 시험 보고서
 
-- 상태: **진행** — 자동 게이트 완료, 수동 브라우저 E2E 대기 (docs/D4-E2E-CHECKLIST.md)
+- 상태: **완료 (RS-D4 판정 PASS)** — 브라우저 E2E는 D5 T-C/T-D 흡수 검증
+  (2026-12-27/28, D5 계획서 결정 3-a)
 - 작성: OpenCode (2026-12-27)
 - 게이트 (PLAN §9 RS-D4): **"브라우저 E2E 및 도구 시험"**
 - 상위 문서: docs/RS-D4-Detailed-Plan-v1.0.md (승인 2026-12-26), ADR-002 (D4 S2 보강)
@@ -49,17 +50,20 @@
 | 정적 호스팅 | /portal/ 200 html, callback fallback 200, JS asset 200, /foo 404 유지, POST /portal 404 |
 | 사용자 브라우저 로그인 | **확인됨** (2026-12-27, S2 게이트 — Owner 로그인 성립) |
 
-## 3. 수동 브라우저 E2E (대기 — 체크리스트 docs/D4-E2E-CHECKLIST.md)
+## 3. 수동 브라우저 E2E (완료 — D5 T-C/T-D 흡수 보강, 2026-12-27/28)
 
-| 단계 | 결과 |
-|---|---|
-| E-1 Owner 로그인 + 3화면 | (대기) |
-| E-2 위임 등록 | (대기) |
-| E-3 요청 생성 L1/L2/L3 (Agent Portal) | (대기) |
-| E-4 veto (REVIEW_WINDOW 60초 내) | (대기) |
-| E-5 Audit 상세 + receipt 다운로드 | (대기) |
-| E-6 서버 대조 (d2-verify/witness-verify/outbox) | (대기 — request_id 수신 후 OpenCode 실행) |
-| E-7 격리 관측 (UI 라우트 분리) | (대기) |
+체크리스트: docs/D4-E2E-CHECKLIST.md (결정 3-a — 중복 시험 회피, D5 시나리오와
+동일 경로로 검증).
+
+| 단계 | 결과 | 증거 |
+|---|---|---|
+| E-1 Owner 로그인 + 3화면 | **PASS** | Portal 로그인 확인(2026-12-26 — sub 수정 후 재로그인), 3화면 동작 |
+| E-2 위임 등록 | **PASS** | 위임 f1e21d1d(Portal 등록, 3행위, kjamjalee) — D5 시나리오에서 사용 |
+| E-3 요청 생성 L1/L2/L3 | **PASS** | T-A/B/C — dots MCP 경로(ac53394e/0d99f674/b5d228e9) + Portal Audit 확인 |
+| E-4 veto (REVIEW_WINDOW 내) | **PASS** | T-D ad597101 — veto_committed(ACK+2.6s, 창 내), VETOED, delivery 0행 |
+| E-5 Audit 상세 + receipt 다운로드 | **PASS** | T-C receipt 섹션 + 원본 다운로드 — d2-verify/witness-verify VERIFY_OK (outbox .eml은 TEST_DOUBLE 전용 — GMAIL 모드 해당 없음, TEST-REPORT-D5 §9-4) |
+| E-6 서버 대조 | **PASS** | TEST-REPORT-D5 §5~§6 (d2-verify, witness-verify ×2, 거부 배제 전수 조회) |
+| E-7 격리 관측 | **PASS** | Agent 화면에 Owner 통제 없음(UI 라우트 분리); 서버 403 강제 = isolation 8/8 + auth I-3 |
 
 ## 4. 한계 및 이관
 
@@ -92,5 +96,5 @@
 | 자동 게이트 (typecheck/단위/통합/smoke) | **PASS** |
 | 도구 시험 | **PASS** |
 | 구조/연결 검증 (S2·S3) | **PASS** |
-| 수동 브라우저 E2E | (대기) |
-| **RS-D4 최종 판정** | **대기** — E-1~E-7 완료 후 |
+| 수동 브라우저 E2E | **PASS** (2026-12-27/28 — D5 T-C/T-D 흡수 보강, 결정 3-a) |
+| **RS-D4 최종 판정** | **PASS** |

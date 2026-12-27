@@ -40,9 +40,9 @@
 | D1-7 | 로컬 기동 + 권한 차단 시험(RS-T12 preview) + 플러그인 재등록/봉봉 재시험 | [완료] | 2026-12-25 — RS-T01/T02-GPT·DOTS PASS (TEST-REPORT-D1.md), cleanup 확인 2026-12-26 |
 | RS-D2 | Intent Registry, 위임, L0~L3 정책 Core, idempotency | [완료] — 2026-12-26 (TEST-REPORT-D2 로컬 게이트 PASS, 터널 미기동) |
 | RS-D3 | Witness ACK, 상태 전이, veto/철회, Gmail SMTP Executor (테스트 Double 우선) | [완료] — 2026-12-26 (TEST-REPORT-D3 로컬 게이트 PASS: 가짜 SMTP·자격증명 게이트·실행/차단/경쟁조건, 터널 미기동) |
-| RS-D4 | Owner/Agent Portal, MCP 도구 완성 | [진행] — S1~S3 완료, S4 자동 게이트 green. 잔여: 수동 E2E + TEST-REPORT-D4 최종 판정 |
+| RS-D4 | Owner/Agent Portal, MCP 도구 완성 | [완료] — 2026-12-27 판정 PASS (브라우저 E2E는 D5 T-C/T-D 흡수 보강 — TEST-REPORT-D4) |
 | RS-ORB | Oracle Cloud Free Tier 이전 (D5 착수 전) — ADR-004 + 실행 런북 | [대기] — ADR-004 승인(2026-12-26), ORB-2~4 사용자 실행 대기 |
-| RS-D5 | 실제 봉봉 연결, 승인된 SMTP 실발송·거부 시나리오 | [진행] — 계획서 승인(2026-12-27: 1-a 로컬 터널/2-b kjamjalee@gmail.com/3-a/4-a), S1 진행 |
+| RS-D5 | 실제 봉봉 연결, 승인된 SMTP 실발송·거부 시나리오 | [완료] — 2026-12-27/28 판정 PASS (T-A~E 실발송, 서버 증거 완비 — TEST-REPORT-D5). 잔여: 정리 절차(§10) + 메일함 시각 보강 |
 | RS-D6 | 오류·호환성 보완, 실증 영상, 보안 정리 | [대기] |
 
 ### RS-D2 세부 작업 (세부 계획서 docs/RS-D2-Detailed-Plan-v1.0.md — 승인 대기)
@@ -83,7 +83,7 @@
 | D4-2 | S1: contracts 확장 + Owner 읽기 API 3종 + 도구 문구 보강 + 통합시험 | [완료] | 2026-12-26 — 단위 79/79, 통합 80건(79 pass+1 skip), smoke 52/52, typecheck 0 |
 | D4-3 | S2: rs-owner public+PKCE 전환 + portal 앱(owner 화면) + 정적 호스팅 | [완료] | 2026-12-26 — ACAO 실측(R-1 해소), 구조검증, smoke 52/52, 회귀 47/47. 사용자 브라우저 로그인 확인됨 |
 | D4-4 | S3: Agent Portal(rs-agent-web) + 이원화 격리 통합시험 | [완료] | 2026-12-27 — isolation 8/8(2회 연속), rs-agent-web 구조 검증, smoke 52/52 + 회귀 47/47 |
-| D4-5 | S4: 전체 게이트 + 수동 브라우저 E2E + TEST-REPORT-D4 | [진행] | 2026-12-27 — 전체 게이트 재실행 green(통합 87건, smoke 52/52), TEST-REPORT-D4 자동 섹션 완료. E2E 중 Keycloak 26 sub 수정(속기 33) — 재개: 재로그인 + E-2 재등록. 잔여 veto/audit 검증은 D5 T-C/T-D 흡수 예정(D5 계획서 결정 3) |
+| D4-5 | S4: 전체 게이트 + 수동 브라우저 E2E + TEST-REPORT-D4 | [완료] | 2026-12-27 — 전체 게이트 green(통합 87건, smoke 52/52). E2E는 D5 T-C/T-D 흡수 보강(결정 3-a) — **RS-D4 판정 PASS** |
 
 ### RS-D5 세부 작업 (docs/RS-D5-Detailed-Plan-v1.0.md — 승인 대기)
 
@@ -91,9 +91,9 @@
 |---|---|---|---|
 | D5-1 | 세부 계획서 작성 + 사용자 검토(결정 항목 1~4) | [완료] | 2026-12-27 승인(1-a 로컬 터널/2-b kjamjalee@gmail.com/3-a/4-a) |
 | D5-2 | S1: 준비·연결 (환경/수신처 반영, egress probe, 플러그인 재등록, 위임) | [완료] | 2026-12-27 — egress probe PASS(TLSv1.3), DCR 시뮬 PASS, smoke 52/52, 사용자 재등록+위임 완료(MCP 경로 A 드라이런 실행됨). ⚠️ 위임 0d724f6f 만료 14:52 UTC — S2 전 재등록 필요 |
-| D5-3 | S2: T-A~T-E 시나리오 실행 (실발송) + 수신 대조 (RS-T21) | [진행] | 2026-12-27 드라이런(TEST_DOUBLE, MCP 경로): T-A/B/C/E ✓, T-D 실패(veto 60초 창 초과 — 재실행 필요). **GMAIL_SMTP 모드 활성화됨(14:22 재시작)** — 실발송 재실행 + 수신 대조 잔여 |
-| D5-4 | S3: 정량 반복(§11.2) + RS-T16 부분 리뷰 + 서버 대조 | [대기] | d2-verify/witness-verify |
-| D5-5 | S4: 정리(SMTP 비활성/폐기) + TEST-REPORT-D5 + D4 보강·최종 판정 | [대기] | |
+| D5-3 | S2: T-A~T-E 시나리오 실행 (실발송) + 수신 대조 (RS-T21) | [완료] | 2026-12-27/28 — 실발송 실행: T-A/B/C/E ✓, T-D veto 성공(ACK+2.6s, delivery 0행). GMAIL_SMTP accepted ×2(실서버 응답 원문), 메일함 수신 사용자 보고 |
+| D5-4 | S3: 정량 반복(§11.2) + RS-T16 부분 리뷰 + 서버 대조 | [완료] | 2026-12-28 — 읽기 8/쓰기 5(§11.2 충족), 미승인 수신처 0, d2-verify VERIFY_OK + witness-verify ×2 VERIFY_OK, OpenAI egress IP(9.129.128.x) 확인 |
+| D5-5 | S4: 정리(SMTP 비활성/폐기) + TEST-REPORT-D5 + D4 보강·최종 판정 | [진행] | TEST-REPORT-D5 작성 + TEST-REPORT-D4 보강(RS-D4/D5 PASS). 잔여: 정리 — .env 스위치 비활성(사용자) + 앱 비밀번호 폐기(사용자) + 터널 중단(요청 시) + 메일함 정밀 시각 보강 |
 
 ## 이관 메모 (RS-D0 → RS-D1)
 
