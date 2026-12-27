@@ -184,6 +184,23 @@ docker compose -p rs-dots-poc exec -T postgres \
 
 - 백업 파일을 로컬로 scp 해두면 인스턴스 분실 시 witness 키/기록 복원 가능.
 
+## Phase 1 실행 관찰 (2026-12-28 — 첫 프로비저닝 세션)
+
+- **리전**: ap-tokyo-1 (home region, 단일 리전 구독). 계정: Free Trial.
+- **네트워크 선행 생성 필수**: 인스턴스 마법사의 인라인 "Create new VCN/subnet"
+  플로우는 **public IP 스위치를 비활성**으로 제공(경고 안내) → 사전에
+  VCN(Networking 페이지) → subnet(public, regional) → IGW → 라우트 규칙
+  (0.0.0.0/0 → IGW) 생성 후 마법사에서 "Select existing" 선택 — 검증된 경로.
+  기본 security list(SSH 22 ingress)는 VCN 생성 시 자동.
+- **A1 용량**: "Out of capacity … AD-1" — 마법사가 AD-1만 제공(AD-2/3 미등재
+  = 용량 없음 추정). 2 OCPU/12GB·1 OCPU/6GB 모두 차단, 연속 시도는
+  "Too many requests for the tenant" rate limit → **재시도 간격 확보 + 대기**
+  (용량은 분 단위로 변동, 저피크 UTC 심야/새벽 유리).
+- **SSH 키**: `C:\Users\kcod\.ssh\rs_dots_oracle` (ed25519 — 배포 전용,
+  공개키는 콘솔 등록, 개인키는 로컬 전용).
+- **보존 상태**: 마법사 탭 새로고침 금지(폼 소실), VCN/subnet/IGW/라우트는
+  영속 자원 — 용량 열리면 Create 즉시 가능(폼 재입력 ~5분).
+
 ## Cleanup (프로젝트 종료 시 — PLAN §12)
 
 1. 터널 중단: `docker compose -p rs-dots-poc --profile tunnel stop cloudflared`

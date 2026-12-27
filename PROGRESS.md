@@ -1241,3 +1241,36 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
   노트. zip(rs-dots-deploy.zip)은 폴백 유지.
 - 비고: 공개 범위 변경 시 저장소 settings에서 private 전환 가능(원클릭,
   이력 보존).
+
+### 2026-12-28 — Oracle VM 프로비저닝 진행: 네트워크 완성 / A1 용량 대기 (속기 40)
+
+- 사용자 지시(Chrome Oracle 콘솔 로그인 상태 + 직접 배포 권한) → **browse
+  도구로 사용자 Chrome 콘솔 작업**. 배포 SSH 키 쌍 생성
+  (`C:\Users\kcod\.ssh\rs_dots_oracle` — ed25519, 공개키는 콘솔 등록용,
+  개인키는 로컬 전용).
+- **계정/리전 확인**: Free Trial 계정("Free Tier account" 배너), **home
+  region = Japan East (Tokyo, ap-tokyo-1)**, 단일 리전 구독(타 리전 불가 —
+  Always Free A1은 home region 한정이라 "Free Tier만" 지시와 정합).
+- **네트워크 구성 완성** (런북 Phase 1 대체 경로 — 인라인 플로우는 public IP
+  스위치 비활성이라 확인됨):
+  - VCN `rs-dots-vcn` (10.0.0.0/16, DNS hostnames, Available)
+  - Subnet `rs-dots-subnet-public` (10.0.0.0/24, **regional**, Public, Available)
+  - IGW `rs-dots-igw` (VCN 첨부 — 라우트 규칙 수용으로 검증)
+  - 라우트 규칙 **0.0.0.0/0 → rs-dots-igw** (default route table, Static)
+  - Security list: VCN 기본(SSH 22 ingress 기본 규칙)
+- **인스턴스 생성 — A1 용량 차단**:
+  - 마법사 작성 완료: `record-seal-dots` / **Canonical Ubuntu 24.04 Minimal
+    aarch64**(2026.11.05-0) / A1.Flex / AD-1 / SSH키 paste / 기존
+    VCN·subnet 선택 / **public IPv4 자동 할당 ON** / boot volume 기본(46.6GB)
+  - Create ×5 → **"Out of capacity for VM.Standard.A1.Flex in AD-1"**
+    (2 OCPU/12GB·1 OCPU/6GB 모두), 1회 "Too many requests"(rate limit)
+  - 마법사가 AD-1만 제공(AD-2/3 미등재 — 용량 없음 추정), 2.5분 간격
+    재시도도 동일 → **brute-force 중단**
+- **보존 상태**: 브라우저 탭 637(마법사 폼 — **새로고침 금지**), 640(VCN
+  페이지). VCN/subnet/IGW/라우트 영속 — 용량 열리면 Create 즉시 가능.
+- **옵션(사용자)**: ① 언제든 "재시도" → 보존 탭에서 즉시 Create ②
+  automation 예약 리마인드/재시도 job ③ 저피크 시간대(UTC 심야/새벽) ④ PAYG
+  전환(유료 용량 우선 — "Free Tier만" 지시와 상충, 별도 승인 필요).
+- 콘솔 UI 관찰(런북 기록): iframe(sandbox-maui-preact-container) 내부
+  controls, selection-card 라디오(force click 무효 → text selector),
+  password manager popup 간헐 차폐(Escape 제거), Free Trial 배너.
