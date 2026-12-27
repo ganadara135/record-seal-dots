@@ -115,6 +115,29 @@ function idFromLocation(location) {
   return last;
 }
 
+/**
+ * "basic" client scope id 해석 (RS-D4 수정 — Keycloak 26 동작).
+ *
+ * 배경: Keycloak 26.0부터 sub 클레임이 access token에 자동 포함되지 않는다 —
+ * `basic` client scope의 oidc-sub-mapper("Subject (sub)")가 추가한다 (Red Hat
+ * 26 업그레이드 가이드 §2.9.5). 서비스 계정은 예외(always sub) — 그래서
+ * client_credentials 통합시험은 통과하고 브라우저(authorization code) 로그인만
+ * sub가 없었다. Portal 클라이언트(rs-owner/rs-agent-web)의 default scopes에
+ * basic이 빠져 있어 사용자 토큰에 sub 누락 → authSubject clientId 폴백 →
+ * 클라이언트별 별도 principal → 위임 상호 비표시 (E-3 Scope 빈 목록).
+ *
+ * basic은 realm 내장(scope 없음=이상 상태) — 생성하지 않고 warn만.
+ */
+async function ensureBasicScopeId() {
+  const list = await getJson(`/admin/realms/${REALM}/client-scopes`);
+  const found = (list.json ?? []).find((s) => s.name === "basic");
+  if (found === undefined) {
+    console.warn("basic client-scope 없음 — 사용자 토큰 sub 누락 위험 (Keycloak 26 basic scope 확인 필요)");
+    return;
+  }
+  scopeIds.set("basic", found.id);
+}
+
 async function ensureScopes() {
   const list = await getJson(`/admin/realms/${REALM}/client-scopes`);
   if (!list.json) {
@@ -472,6 +495,7 @@ async function main() {
 
   // 3. client scopes
   await ensureScopes();
+  await ensureBasicScopeId();
 
   // 3b. MCP 커넥터(DCR) 호환 설정 — openid scope, scope 단위 audience mapper,
   //     discovery advertisement 축소 (S5 실측 진단 + CoDNA/Keycloak 문서 검증 방식)
@@ -483,6 +507,9 @@ async function main() {
   await hideScopesFromDiscovery();
 
   // 4~6. clients + mapper + scope 배정
+  // basic default scope (RS-D4 수정 — Keycloak 26 sub 클레임: basic scope의
+  // oidc-sub-mapper가 user 토큰에 sub를 부여한다. 미해석 시 ensureBasicScopeId warn).
+  const basicDefault = scopeIds.has("basic") ? ["basic"] : [];
   const rsAgentUuid = await upsertClient(
     {
       clientId: "rs-agent",
@@ -523,7 +550,7 @@ async function main() {
       attributes: { "pkce.code.challenge.method": "S256" },
     },
     undefined,
-    ["rs.tools.read", "rs.tools.write"],
+    ["rs.tools.read", "rs.tools.write", ...basicDefault],
     []
   );
   await ensureAudienceMapper(rsAgentWebUuid);
@@ -548,7 +575,7 @@ async function main() {
       attributes: { "pkce.code.challenge.method": "S256" },
     },
     undefined, // 시크릿 미사용 (public client) — OWNER_SECRET은 .env 호환 확인용
-    ["rs.owner"],
+    ["rs.owner", ...basicDefault],
     []
   );
   await ensureAudienceMapper(rsOwnerUuid);
