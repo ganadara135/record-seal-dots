@@ -83,7 +83,7 @@
 | D4-2 | S1: contracts 확장 + Owner 읽기 API 3종 + 도구 문구 보강 + 통합시험 | [완료] | 2026-12-26 — 단위 79/79, 통합 80건(79 pass+1 skip), smoke 52/52, typecheck 0 |
 | D4-3 | S2: rs-owner public+PKCE 전환 + portal 앱(owner 화면) + 정적 호스팅 | [완료] | 2026-12-26 — ACAO 실측(R-1 해소), 구조검증, smoke 52/52, 회귀 47/47. 잔여: 사용자 브라우저 로그인(터널 필요) |
 | D4-4 | S3: Agent Portal(rs-agent-web) + 이원화 격리 통합시험 | [완료] | 2026-12-27 — isolation 8/8(2회 연속), rs-agent-web 구조 검증, smoke 52/52 + 회귀 47/47 |
-| D4-5 | S4: 전체 게이트 + 수동 브라우저 E2E + TEST-REPORT-D4 | [진행] | 2026-12-27 — 전체 게이트 재실행 green(통합 87건, smoke 52/52), TEST-REPORT-D4 자동 섹션 완료. 잔여: 사용자 E2E(체크리스트) + E-6 서버 대조 + 최종 판정 |
+| D4-5 | S4: 전체 게이트 + 수동 브라우저 E2E + TEST-REPORT-D4 | [진행] | 2026-12-27 — 전체 게이트 재실행 green(통합 87건, smoke 52/52), TEST-REPORT-D4 자동 섹션 완료. E2E 중 Keycloak 26 sub 수정(속기 33) — 재개: 재로그인 + E-2 재등록 |
 
 ## 이관 메모 (RS-D0 → RS-D1)
 

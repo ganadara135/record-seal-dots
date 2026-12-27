@@ -1008,3 +1008,42 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
   E2E 섹션 대기, 한계·이관 표(dots 재시험 D5, 실발송 D5, Playwright D6+).
 - 잔여(사용자): E2E 체크리스트 실행(터널 기동) → 결과·request_id 보고 →
   E-6 서버 대조 → TEST-REPORT-D4 완성 + **RS-D4 최종 판정**.
+
+### 2026-12-27 — E2E 중간 수정: Keycloak 26 sub 클레임 누락 (basic scope) (속기 33)
+
+- 사용자 E2E 보고: **E-3 Agent Portal Scope 빈 목록**(Owner 등록 위임
+  미표시, 새로고침 동일).
+- 진단(DB + 흐름 재현):
+  - principals: Owner 로그인 → auth_subject `rs-owner`, Agent 로그인 →
+    `rs-agent-web`(**clientId 폴백** — 클라이언트별 별도 principal →
+    connection 분리 → 위임 상호 비표시). E-2 위임 2건은 `rs-owner`
+    connection에 바인딩.
+  - **authorization_code 전체 흐름 재현 스크립트**(임시 사용자 inline
+    credentials + form login + PKCE + UPDATE_PROFILE(required action) 대응 +
+    클레임 검사 — 토큰 원문/비밀 미출력): access_token keys =
+    aud,azp,exp,iat,iss,jti,scope,sid,typ — **sub 없음**. client_credentials
+    토큰은 sub 상주(UUID principal 확인).
+  - **근본 원인(공개 문서 확인)**: Keycloak 26.0부터 sub 클레임이 access
+    token 자동 포함 제거 — `basic` client scope의 oidc-sub-mapper가 부여
+    (Red Hat 업그레이드 가이드 §2.9.5). **서비스 계정 예외**(always sub) →
+    통합시험(서비스 계정)은 통과, 브라우저 로그인만 누락. rs-owner/
+    rs-agent-web default scopes에 basic 없음(S3 "초과분 제거" 동기화 패턴).
+  - 부수 관측(진단 과정): ① reset-password 404(무자격증명 사용자) → inline
+    credentials 생성 ② admin 토큰 요청 XFP → 이후 admin 호출 iss scheme
+    불일치 401 → admin 경로 noXFP 일관 / 브라우저 등가 경로만 XFP https
+    ③ realm defaults는 [basic, rs.tools.*, rs.owner] 실재(초기 grep 필터가
+    행을 숨겨 오진 — S5 작업 정상) ④ DCR 클라이언트는 생성 시 realm
+    defaults 부여 → sub 정상(D5 무영향).
+- 수정: bootstrap.mjs — ensureBasicScopeId()(realm 내장 basic 해석 — 생성
+  안 함, warn) + rs-owner/rs-agent-web defaultScopes에 basic 포함. 이미지
+  리빌드 → kc-bootstrap 동기화 → 실측: **sub(사용자 UUID) + auth_time
+  부여**, scope 클레임 불변(rs.owner).
+- 회귀: 통합 **86 pass + 1 skip(T05-slow 게이트), 0 fail**(9파일) +
+  smoke **52/52**.
+- 문서: ADR-002 "D4 E2E 수정 보강" 절, TEST-REPORT-D4 관측 1, 체크리스트
+  재로그인 note.
+- **재개(사용자)**: Portal **재로그인**(구 토큰 sub 없음 — 새 로그인부터
+  sub 부여) → **E-2 재등록**(기존 위임은 고아 clientId principal 소속·만료)
+  → E-3 Scope 표시 확인 → E-4~ onward 계속.
+- 고아 데이터: `rs-owner`/`rs-agent-web` principal/connection/위임/intent
+  방치(무해 — 만료).

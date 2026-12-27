@@ -73,7 +73,17 @@
 
 ## 5. 관측
 
-(E2E 중 발견 사항 추가)
+1. **E2E 중간 — Keycloak 26 sub 클레임 누락 (발견 → 수정 → 회귀 green)**:
+   E-3 Agent Portal Scope 빈 목록. DB principal 조사 + authorization_code
+   전체 흐름 재현 스크립트로 user 토큰 sub 누락 확인(Keycloak 26.0+ 동작:
+   `basic` scope의 oidc-sub-mapper가 부여, 서비스 계정 예외 — 그래서
+   client_credentials 통합시험은 통과) → authSubject() clientId 폴백 →
+   클라이언트별 별도 principal → 위임 상호 비노출. 수정: rs-owner/
+   rs-agent-web default scopes에 basic 포함(bootstrap.mjs ensureBasicScopeId)
+   — 재실측 sub(사용자 UUID)+auth_time 부여, scope 클레임 불변. 회귀:
+   통합 86 pass+1 skip, smoke 52/52. E2E 재개 조건: **재로그인 + E-2
+   재등록**(고아 clientId principal 위임은 만료·방치). 상세: ADR-002 "D4 E2E
+   수정 보강", PROGRESS 속기 33.
 
 ## 6. 판정
 

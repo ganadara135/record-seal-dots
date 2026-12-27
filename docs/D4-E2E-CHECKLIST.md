@@ -8,6 +8,9 @@
   - Portal URL: `https://mcp.sas-security.site/portal/`
   - Keycloak 계정: **Owner와 Agent 로그인은 동일 계정** (위임 바인딩 = 단일 principal)
     — 기존 `rs-owner-demo` 또는 콘솔에서 신규 생성
+  - (2026-12-27 수정 note) Keycloak 26 sub 클레임 수정 이후 **재로그인 필수** —
+    구 세션 토큰은 sub가 없어 고아 principal로 매핑된다. 기존에 등록한 위임은
+    만료/고아이므로 **E-2부터 다시 진행**할 것.
 - 기록: 각 단계 결과(성공/실패) + 스크린샷(총 5장 이상) + request_id 목록
 
 ---

@@ -138,3 +138,36 @@ RS-D4(Owner Portal) 구현 과정에서 §2 표의 rs-owner 행을 전환했다.
    부재 (RS-D4 계획서 D-9 — PLAN §6.2 "CSRF 보호" 요건의 충족 방식 문서화).
 5. `.env`의 RS_OWNER_CLIENT_SECRET은 전환 후 미사용 — .env/compose 호환을
    위해 보존 (D6 cleanup에서 제거 검토).
+
+## D4 E2E 수정 보강 (2026-12-27 — Keycloak 26 sub 클레임 / basic scope)
+
+RS-D4 브라우저 E2E 중 발견·수정 — §2 Portal 클라이언트의 토큰 신원-fix 기록:
+
+1. **증상**: E-3 Agent Portal Scope 빈 목록(Owner가 등록한 위임 미표시).
+   DB principal 조사: Owner 로그인 → auth_subject `rs-owner`, Agent 로그인 →
+   `rs-agent-web` (**clientId** — 클라이언트별 별도 principal → connection/
+   위임 분리).
+2. **근본 원인(Keycloak 26 동작 변경)**: 26.0부터 `sub` 클레임이 access
+   token에 자동 포함되지 않는다 — **`basic` client scope의 `Subject (sub)`
+   (oidc-sub-mapper)가 부여**한다(Red Hat Keycloak 26 업그레이드 가이드
+   §2.9.5). **서비스 계정은 예외**(sub 항상 부여) → client_credentials
+   통합시험(rs-test-client/rs-second-client)은 통과하고 authorization code
+   (브라우저 로그인) 토큰만 sub 누락. Portal 클라이언트의 default scopes에
+   basic이 없었음(S3 "초과분 제거" 동기화와 동일 패턴) → authSubject()
+   clientId 폴백.
+3. **실측**(authorization code 전체 흐름 재현 — form login + PKCE + 임시
+   사용자, 토큰 원문 미출력): 수정 전 access_token keys = aud,azp,exp,iat,
+   iss,jti,scope,sid,typ (**sub 없음**) → 수정 후 **+sub(사용자 UUID),
+   +auth_time**, scope 클레임 불변(rs.owner — basic 미첨부).
+4. **수정**: bootstrap.mjs — ensureBasicScopeId()(realm 내장 basic 해석,
+   생성하지 않고 warn) + rs-owner/rs-agent-web defaultScopes에 basic 포함.
+   **회귀 방지 주의**: upsertClient의 default 동기화 DELETE 루프는 desired
+   집합에 없는 스코프를 제거한다 — basic을 desired에서 빼면 다시 제거됨
+   (이번 근본 원인이 그것).
+5. **DCR 클라이언트 무영향**: ChatGPT 등은 DCR 생성 시 realm defaults(basic +
+   rs.tools.* 포함)를 자동 부여받음 → sub 정상. D5 재시험 조건 불변:
+   Owner Portal과 ChatGPT/dots 로그인은 **동일 Keycloak 계정**(단일 principal
+   바인딩 요건).
+6. **고아 데이터**: 기존 `rs-owner`/`rs-agent-web` principal/connection/위임
+   (만료됨)은 방치 — 무해. 수정 후 재로그인 시 새 principal(사용자 UUID)
+   사용, 위임은 E-2 재등록 필요.
