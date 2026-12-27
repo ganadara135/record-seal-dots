@@ -119,3 +119,9 @@
 RS-D6(실증 영상) 전으로 이동.** ADR 본문(형상/네트워크/비밀/전달/데이터/
 회수 전략)은 변경 없음. §"결과"의 "D5 실행 환경 = Oracle VM" 행도 이
 조정으로 로컬 터널이 된다.
+
+## 결정 4 갱신 (2026-12-28 — GitHub public 저장소 승인)
+
+사용자 승인 — public + main push (`ganadara135/record-seal-dots`, AGENTS.md
+정책 행 갱신, 커밋 27f70e0). VM의 코드 전달은 **git clone/pull**로 변경
+(public 저장소 — 자격증명/deploy key 불필요). zip+scp는 폴백으로 유지.

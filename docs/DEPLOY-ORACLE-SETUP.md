@@ -50,19 +50,15 @@ free -h                   # ~12GB 확인
 
 ## Phase 3 — 코드 + `.env` 전달 (사용자)
 
-로컬 (PowerShell):
-
-```powershell
-cd C:\works\localLLM\record-seal-dots
-git archive --format=zip -o $env:TEMP\rs-dots-deploy.zip HEAD
-scp $env:TEMP\rs-dots-deploy.zip ubuntu@<VM-IP>:~/
-```
-
-VM에서 풀기:
+코드 (GitHub public 저장소 — 2026-12-28 승인, **자격증명 불필요**):
 
 ```bash
-mkdir -p ~/rs-dots && unzip ~/rs-dots-deploy.zip -d ~/rs-dots
+# VM에서
+git clone https://github.com/ganadara135/record-seal-dots.git ~/rs-dots
+cd ~/rs-dots
 ```
+
+갱신 = `git pull` (zip 재전달 불필요). 폴백: 로컬 `git archive --format=zip` + scp (구 절차 — ADR-004 결정 4 원안).
 
 `.env` 전달 — **비밀이므로 사용자가 직접 실행** (OpenCode 개입 없음):
 

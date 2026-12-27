@@ -1221,3 +1221,23 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
   (VM 공인 IP) → ORB-3~4(전달/배포/검증/전환) 이어서 진행.
 - 정리 잔여 reminder: .env RS_SMTP_ENABLED=false(사용자) + 앱 비밀번호
   폐기(사용자) + 메일함 정밀 시각 보강(선택).
+
+### 2026-12-28 — GitHub public 저장소 구축 (속기 39)
+
+- 사용자 제안("배포 전 GitHub 소스 관리?") → 평가: 유용(VM git 기반 배포·
+  갱신, 백업, ADR-004 결정 4 승인 시점). 사전 검증: .env 히스토리 미포함,
+  secret 패턴 스캔 clean(PROGRESS "PRIVATE KEY" 적중 = 로그 스캔 용어
+  참조), gh CLI 인증 확인(ganadara135 — HTTPS/keyring).
+- **사용자 결정: public + main push** (private 권장안 override — 이메일
+  노출 인지: k.cod.hack@…/kjamjalee@… 코드·문서 포함).
+- AGENTS.md: 원격 정책 행 갱신(public+main push 승인, 비밀 금지 유지,
+  노출 인지 기록) + Gmail 발송 상태 행 현행화(3중 게이트 — D5 완료) —
+  커밋 27f70e0.
+- `gh repo create record-seal-dots --public --source=. --remote=origin
+  --push` — **48 커밋 전체 이력 push**, 검증: visibility=PUBLIC,
+  origin/main == local HEAD(27f70e0), clean tree.
+- Oracle 절차 단순화: VM에서 **git clone**(public — 자격증명/deploy key
+  불필요), 갱신 = git pull — 런북 Phase 3 개정, ADR-004 "결정 4 갱신"
+  노트. zip(rs-dots-deploy.zip)은 폴백 유지.
+- 비고: 공개 범위 변경 시 저장소 settings에서 private 전환 가능(원클릭,
+  이력 보존).

@@ -72,7 +72,7 @@
 |---|---|---|---|
 | ORB-1 | ADR-004 + 배포 런북 작성 | [완료] | 2026-12-26 — docs/ADR-004-DEPLOY-ORACLE.md(승인), docs/DEPLOY-ORACLE-SETUP.md. 확인 4건: 형상 2 OCPU/12GB·비밀 복사·zip+scp·Ubuntu 24.04 |
 | ORB-2 | Oracle VM 생성 + Docker 설치 | [사용자 작업] | A1.Flex 2 OCPU/12GB 권장 — 런북 Phase 1~2 (인바운드는 SSH 22만 유지). 2026-12-28: 배포 패키지 준비 완료(rs-dots-deploy.zip 417KB — git archive df91c18), 터널 중단(530 확인) |
-| ORB-3 | 코드/.env 전달 + 스택 배포 + 검증 + SMTP egress 실측 | [대기] | 런북 Phase 3~6 — 터널 기동은 외부 공개(사용자 승인) |
+| ORB-3 | 코드/.env 전달 + 스택 배포 + 검증 + SMTP egress 실측 | [대기] | 런북 Phase 3~6 — 터널 기동은 외부 공개(사용자 승인). 코드 전달 = git clone (public 저장소 — 2026-12-28, 자격증명 불필요) |
 | ORB-4 | 전환(cutover) + D5 준비 (플러그인 재등록·dots 재시험) | [대기] | 런북 Phase 7~8 — 로컬 볼륨 보존(down -v 금지), 단일 환경 원칙 |
 
 ### RS-D4 세부 작업 (docs/RS-D4-Detailed-Plan-v1.0.md — 승인 2026-12-26)
