@@ -1456,3 +1456,7 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
   사용자 잔여.
 - 게이트: typecheck 0 / unit 0 fail / smoke 54/54. 커밋 a6d3b50 push, VM pull+재빌드.
 - 잔여: S2 데모 스크립트/영상, Phase 8 SMTP 결정, P6 reserved IP, 브릿지 1/3 리마인더.
+- 후속 요청 반영(aa25fc5): 데모 패널 **무조건 렌더**(게이트 off/fetch 실패 시
+  비활성 안내 문구), 버튼 "Copy password"(비밀번호만 클립보드 복사). 라이브
+  검증: 로그인 카드에서 패널+버튼+username demo 표시 확인. (참고: /portal?v=…
+  쿼리는 SPA fallback 판정(/portal/ prefix)과 불일치로 404 — 검증 시 쿼리 없이.)
