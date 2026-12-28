@@ -1337,3 +1337,22 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
   추가, `docker compose config` 검증 OK. ADR-004 대체 포인터 추가. TASKS ORB-5 [진행].
 - 잔여 순서: 커밋 → VM pull → P1 sec list(80/443) → P3 DNS A → P4 Caddy 기동
   (ACME) → P5 공개 검증 → P6 reserved IP → P7 터널 정리 결정.
+
+### 2026-12-28 — 직접 공개 전환 실행 완료: 공개 URL 라이브 (속기 44)
+
+- **P1 완료**: rs-dots-vcn 기본 security list에 ingress 80/443(0.0.0.0/0, TCP)
+  추가 — browse 콘솔 작업(세션 만료 2회 → 사용자 재로그인 handoff).
+- **P3 완료**: Cloudflare DNS `mcp`/`auth` → **A 129.203.129.54, DNS only**
+  (기존 Tunnel 레코드 인플레이스 편집: Type CNAME→A, target 교체, proxy
+  switch off). 롤백용 터널 UUID 확인: `732e52f8-…-f1fa1b4a368b.cfargotunnel.com`
+  (mcp target 필드에서 포착, _cf-custom-hostname TXT와 동일).
+- **P4 완료**: VM `compose up -d proxy` → **ACME http-01 발급 성공**(mcp·auth
+  모두, Let's Encrypt) — Caddy TLS 서빙 시작.
+- **P5 완료(로컬 PC 외부 경로)**: healthz 200 / portal 200 / http→https 308 /
+  issuer discovery = `https://auth.sas-security.site/realms/rs-d0` (api
+  KEYCLOAK_ISSUER와 일치). MCP initialize 프로브 400 request_error — **로컬
+  스택과 동일 응답** → 프록시 투명성 확인(인증 없는 프로브의 정상 거부).
+- 런북 대체 노트 추가. 터널 자산(cloudflared 서비스·rs-d0·hostname) 보존 —
+  롤백: DNS CNAME 복원 + `--profile tunnel up -d cloudflared`.
+- 잔여: P6 reserved IP(강화), P7 터널 정리 결정(사용자), 포털 브라우저 로그인
+  실측(사용자), 플러그인 재등록·dots 재시험(ORB-4), SMTP egress 실측(Phase 8).

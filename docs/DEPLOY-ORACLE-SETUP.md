@@ -6,6 +6,10 @@
   않는다.
 - 전제: 로컬 저장소가 clean하고 D3까지 커밋된 상태. 스택 구성은 로컬과 동일
   (compose.yaml 무수정 — ADR-004 결정 2).
+- **대체 노트(2026-12-28)**: 본 런북의 "터널 기동"(Phase 5~6 및 관련 절차)은
+  **직접 공개로 대체 실행**됨 — docs/PLAN-DIRECT-EXPOSURE-v1.0.md (Caddy
+  컨테이너 ingress + DNS A DNS-only + 80/443). 2026-12-28 브릿지 VM에서
+  실행·공개 검증 완료(issuer https 일치). 터널 자산은 롤백용으로 보존.
 
 ## Phase 0 — 사전 확인 (로컬, 선택)
 

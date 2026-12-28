@@ -74,7 +74,7 @@
 | ORB-2 | Oracle VM 생성 + Docker 설치 | [완료] | 2026-12-28 — PAYG 전환 후 **E4.Flex 1/6 브릿지 생성 성공**(129.203.129.54, Running) — A1 2/12·4/24·E5 모두 AD-1 capacity 차단(shape 수준, 속기 42) — SSH/Docker 29.10.2/git clone 완료 |
 | ORB-3 | 코드/.env 전달 + 스택 배포 + 검증 + SMTP egress 실측 | [진행] | git clone 완료(a6ddc38) — 잔여: .env 6키 scp(사용자) → SMTP 게이트 확인 → compose up → 검증. 터널 기동은 외부 공개(사용자 승인). 브릿지 데드라인 리마인더 1/3 09:00 KST |
 | ORB-4 | 전환(cutover) + D5 준비 (플러그인 재등록·dots 재시험) | [대기] | 런북 Phase 7~8 — 로컬 볼륨 보존(down -v 금지), 단일 환경 원칙 |
-| ORB-5 | 직접 공개 전환 (터널 대체) | [진행] | 2026-12-28 사용자 지시 — docs/PLAN-DIRECT-EXPOSURE-v1.0.md (P0 확정). P2 코드측 완료(compose proxy+Caddyfile, config OK) — 잔여: P1 sec list 80/443, P3 DNS A(DNS-only), P4 Caddy 기동+ACME, P5 검증, P6 reserved IP, P7 터널 정리 |
+| ORB-5 | 직접 공개 전환 (터널 대체) | [완료] | 2026-12-28 — P1~P5 실행 완료: sec list 80/443, DNS A DNS-only, ACME 발급, 공개 검증(issuer https 일치, 로컬 대조 동일). 잔여 강화/정리는 P6~P7(속기 44) |
 
 ### RS-D4 세부 작업 (docs/RS-D4-Detailed-Plan-v1.0.md — 승인 2026-12-26)
 
