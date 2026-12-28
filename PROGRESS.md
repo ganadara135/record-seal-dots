@@ -1364,3 +1364,15 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
   잔여 수동(플러그인 재등록 시): Trusted Hosts=chatgpt.com·sender-match OFF·
   Client URIs Must Match ON·Consent ON·Allowed Client Scopes+=openid (콘솔 —
   trustedHosts는 realm 표현 필드 아님, D1 §0-5).
+
+### 2026-12-28 — 포털 로그인 실측 완료 + SMTP egress PASS (속기 45)
+
+- **포털 브라우저 로그인 실측 완료**(사용자): https://mcp.sas-security.site/portal
+  → Keycloak 로그인 → Owner 대시보드 체인 정상 → **ORB-3 검증 종결**.
+- **SMTP egress 실측(VM→Gmail)**: TCP 587 OK + TLS 1.3 handshake 성공
+  (CN=smtp.gmail.com) — Phase 6 egress 통과. 실발송은 여전히 3중 게이트
+  닫힘(RS_SMTP_ENABLED=false) + Phase 8 승인 대상.
+- DCR 정책 콘솔 경로 문서 확인: **Clients → Client registration → Anonymous
+  access policies**(Trusted Hosts/Consent/URI matching 등) — ORB-4 재등록 직전 설정.
+- 잔여: ORB-4(플러그인 재등록·dots 재시험), P6 reserved IP, P7 터널 정리 결정,
+  Phase 8 SMTP 실발송(승인 시), 브릿지 데드라인 리마인더 1/3.
