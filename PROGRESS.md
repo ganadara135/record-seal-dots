@@ -1422,3 +1422,20 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
   artifact = 시험 잔여물(운영 결함 아님, D6-S3 정리 후보).
 - 결정 대기: ① S2 스크립트 우선+영상 선택 ② Phase 8 SMTP 재실증 vs 스킵
   ③ S3 실행 시점(데모 후).
+
+### 2026-12-28 — RS-D6-S2 확장: Portal 공개 사용 가이드 + 데모 계정 라이브 (속기 49)
+
+- 사용자 요청(포털에 사용 방법 표시 + 데모 계정 + 무비밀번호 입장 검토 + Keycloak 설정법)
+  → S2 범위 확장: 포털 로그인 카드에 **사용 방법 5단계 + 데모 계정 카드** 공개.
+- 구현: api `GET /api/demo-info` 공개 엔드포인트(RS_DEMO_ENABLED 게이트, env 전용
+  자격증명 주입 — 저장소 미포함) + portal UI(guide/demo-card, 자격증명 복사 버튼,
+  공개 자격증명 고지) + compose 패스스루 + smoke 체크 2건(54 checks).
+- **gate: typecheck 0 / unit 0 / smoke 54/54** — L3 witness ACK 2건 실패는
+  witness 컨테이너 stale 상태로 확인, restart로 해소(변경과 무관).
+- VM 배포: .env 게이트 행(RS_DEMO_ENABLED/USER/PASSWORD — 비밀번호 VM 내 생성,
+  미출력) + Keycloak `demo` 사용자 생성(201)+비밀번호 설정(204) + api 재빌드.
+- 공개 검증: /api/demo-info → {"demo":{"user":"demo",…}} · 포털 UI 가이드+카드
+  렌더 확인(브라우저 스냅샷). 커밋 8a60cb8 + 문구 공백 수정.
+- 무비밀번호 입장 검토 결론(사용자 전달): 데모 카드=zero-friction 경로(구현 완료),
+  실사용자 온보딩은 Keycloak email OTP 자체 등록 선택지(SMTP=Realm Settings→Email,
+  required actions=Authentication→Required actions) — 실행은 결정 후.

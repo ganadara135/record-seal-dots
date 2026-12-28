@@ -140,7 +140,7 @@ export default function App() {
           <ol>
             <li>
               Record Seal은 <strong>AI 에이전트 행위를 기록·봉인</strong>하는 MCP 서버입니다 —
-              중요한 행위는 Owner 검토(검토창)를통과해야만 실행됩니다.
+              중요한 행위는 Owner 검토(검토창)를 통과해야만 실행됩니다.
             </li>
             <li>
               바로 체험: 아래 데모 계정(또는 자기 계정)으로 로그인 → <em>Owner 로그인</em>.
