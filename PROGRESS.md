@@ -1439,3 +1439,20 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
 - 무비밀번호 입장 검토 결론(사용자 전달): 데모 카드=zero-friction 경로(구현 완료),
   실사용자 온보딩은 Keycloak email OTP 자체 등록 선택지(SMTP=Realm Settings→Email,
   required actions=Authentication→Required actions) — 실행은 결정 후.
+
+### 2026-12-28 — RS-D6-S2 확장 2: 포털 i18n(EN/KO 기본 EN) + 데모 카드 가시성 (속기 50)
+
+- 사용자 요청(데모 카드 가시성 + 한/영 선택시 페이지 대응 + 기본 영문) → i18n 구현:
+  - `i18n.ts`: en/ko 사전(~110키, ko는 Record<TKey,string>로 키 누락 컴파일 강제),
+    `useT()`(useSyncExternalStore), localStorage `rs-portal-lang`(기본 **en**).
+  - `LangSwitch.tsx`: 로그인 카드 상단 + Owner/Agent topbar 배치.
+  - App/OwnerApp/PendingActions/Delegations/Audit/AgentApp/auth/api 문구 전체 t()
+    전환(에러 문구 포함), styles.css에 lang-switch/login-top 추가.
+- **검증(브라우저)**: 기본 EN("How to use"/"Demo account"/"Owner login") → 한국어
+  클릭 시 KO 전환("사용 방법"/"데모 계정"/"Owner 로그인") → 복귀. Owner Portal
+  셸(로그인 후) i18n 렌더 확인. 데모 카드 렌더 확인(username demo + 비밀번호 표시).
+  데모 자격증명 브라우저 로그인 e2e는 이 브라우저 Keycloak SSO 세션 재사용으로
+  로그인 화면 미노출 — 자격증명은 서버 측 설정(201/204) 검증됨, 사생활 창 실측은
+  사용자 잔여.
+- 게이트: typecheck 0 / unit 0 fail / smoke 54/54. 커밋 a6d3b50 push, VM pull+재빌드.
+- 잔여: S2 데모 스크립트/영상, Phase 8 SMTP 결정, P6 reserved IP, 브릿지 1/3 리마인더.
