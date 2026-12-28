@@ -1390,3 +1390,8 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
   DNS A(129.203.129.54, DNS only)는 운영 경로로 유지.
 - 삭제 확인 후 조치: compose cloudflared 서비스 deprecated 주석, 로컬/VM
   .env의 CLOUDFLARE_TUNNEL_TOKEN 행 정리(사용자 관리 파일 — 권고).
+- **P7 완료(2026-12-28)**: 터널 rs-d0 삭제 확인(사용자 수동). VM .env의
+  CLOUDFLARE_TUNNEL_TOKEN 행 삭제(grep 0 잔존, compose config RC=0 —
+  `:-` 기본값이라 타 서비스 무영향). compose cloudflared deprecated 주석
+  추가(서비스 정의는 롤백 코드 경로로 보존). 로컬 .env 토큰 행은 사용자
+  자가 정리(파일 오픈 확인).

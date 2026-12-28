@@ -248,6 +248,10 @@ services:
         condition: service_healthy
 
   # Cloudflare Tunnel (원격 관리형, 토큰 방식).
+  # ⚠️ DEPRECATED (2026-12-28, P7): tunnel rs-d0 Cloudflare에서 삭제됨 — 직접 공개가
+  #   대체 경로(PLAN-DIRECT-EXPOSURE-v1.0). 서비스 정의는 롤백 코드 경로로 보존:
+  #   롤백 시 터널 재생성 + hostname 매핑(mcp→http://api:8787, auth→http://keycloak:8080)
+  #   + DNS CNAME 복원 + 새 토큰 발급이 필요하다. 현재 토큰 행 삭제됨 → 기동 불가(의도).
   # 사용법:
   #   1) .env에 CLOUDFLARE_TUNNEL_TOKEN=<Zero Trust 대시보드에서 발급>
   #   2) docker compose -p rs-dots-poc --profile tunnel up -d cloudflared
