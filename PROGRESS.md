@@ -1460,3 +1460,17 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
   비활성 안내 문구), 버튼 "Copy password"(비밀번호만 클립보드 복사). 라이브
   검증: 로그인 카드에서 패널+버튼+username demo 표시 확인. (참고: /portal?v=…
   쿼리는 SPA fallback 판정(/portal/ prefix)과 불일치로 404 — 검증 시 쿼리 없이.)
+
+### 2026-12-28 — Phase 8 SMTP 재실증 PASS (Oracle) (속기 51)
+
+- 게이트 개방 구간(14:1x~14:3x UTC) dots T-B(L2)·T-C(L3) 실발송: 서버
+  EXECUTED + smtp_deliveries accepted + **250 2.0.0 OK gsmtp ×2**, T-C
+  검토창 ACK+60.2s 충족. 수신 증거: 사용자 **스팸함 발견**(데이터센터 IP
+  필터링 기대 — 한계 기록).
+- 사고·수정: 위임 등록이 폼 기본 연결(2a3e960a)에 묶여 dots 연결(875bff16)과
+  불일치 → delegations:[] 거부 → UPDATE connection_id 1행 수정(범위 불변).
+- 종료: VM 게이트 **이중 차단**(enabled=false + TEST_DOUBLE) + api 재시작 검증.
+- TEST-REPORT-D5 §11 작성(PASS 판정 + 한계 4건). T-D/T-E는 Oracle 미재실행
+  (D5 로컬 검증본 유지).
+- 잔여(사용자): 앱 비밀번호 폐기(정리), 로컬 .env SMTP 잔여 확인. 파이프라인 잔여:
+  S2 데모 스크립트/영상, P6 reserved IP, 브릿지 1/3 리마인더, D6 보안 정리.

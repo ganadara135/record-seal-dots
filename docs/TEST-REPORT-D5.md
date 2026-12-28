@@ -133,6 +133,34 @@ Gmail 수신 확인 여부 / 확인 시각 / 수신 증거: 성공(사용자 보
 - 판정: **PASS** (ORB-4 커트오버 재시험).
 - 제약: SMTP 실발송은 본 재시험 범위 외(3중 게이트 닫힘 유지, Phase 8 별도 승인).
   T-2 라벨은 본 세션 제안 값(`DOTS-ORB4-T02`) 사용.
+
+## 11. Phase 8 SMTP 재실증 (Oracle 직접 공개, 2026-12-28)
+
+- 범위: T-B(L2)·T-C(L3) 실발송 재실증(dots → 공개 MCP). T-D/T-E는 미재실행
+  (D5 로컬 검증본 유지 — 본 재실증의 범위 한정).
+- 게이트 창: `RS_SMTP_ENABLED=true` + `GMAIL_SMTP` (14:1x~14:3x UTC) → 완료 후
+  **이중 차단**(`enabled=false` + `TEST_DOUBLE`) api 재시작 검증(GATE=false).
+- 결과:
+
+  | | T-B | T-C |
+  |---|---|---|
+  | request | `ecedcd4b…` L2 EXECUTED 14:19:08 | `3b6c7b67…` L3 EXECUTED 14:23:00 |
+  | claim→accepted | 14:19:09 → 14:19:11 (검토창 없음 — L2) | 14:24:00(**ACK+60.2s** 검토창 충족) → 14:24:02 |
+  | Message-ID | `<cd65e54f-…@record-seal.test>` | `<b5a83007-…@record-seal.test>` |
+  | smtp_response_code | `250 2.0.0 OK … gsmtp` | `250 2.0.0 OK … gsmtp` |
+  | 수신처 | kjamjalee@gmail.com | 동일 |
+
+- 수신 증거: 사용자가 **스팸함에서 발견**(데이터센터 IP 발신 + 계정 간 발송 — Gmail
+  필터링 기대). 전달=수신 증거 확보, 스팸 착지는 한계로 기록.
+- **위임 연결 불일치 사고**: 14:01 등록 위임이 폼 기본 선택(연결 `2a3e960a…`)에
+  묶여 dots 세션 연결(`875bff16…`)과 불일치 → `delegations: []` 거부.
+  `UPDATE delegations SET connection_id=…` 1행으로 수정(범위 불변). 운영 노트:
+  재등록 시 dots 연결(shortId `875bff16`) 선택 필수.
+- 판정: **PASS** (Phase 8 SMTP 재실증 — 서버 250 접수 + 수신자 측 수신).
+- 한계: ① 스팸함 착지(실운영은 발신 평판/SPF-DKIM-DMARC 보강 대상 — PoC 범위 외)
+  ② 앱 비밀번호 의존(폐기 정리는 사용자 잔여) ③ T-D/T-E Oracle 미재실행
+  ④ 위임 만료(15:01 UTC) 후속 재시험은 재등록 필요.
+- 정리: VM 게이트 이중 차단 + api 재시작 완료. 게이트 재개는 별도 승인 시.
 5. T-D 메일 미수신은 서버 ledger(0행) + 사용자 관찰로 기록 — 메일함 부재 단독
    판정 아님(PLAN §11.4).
 
