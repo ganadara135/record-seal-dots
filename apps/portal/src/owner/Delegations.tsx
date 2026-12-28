@@ -1,9 +1,12 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { apiFetch, isoOrDash, shortId } from "../api";
+import { useT } from "../i18n";
 
 /**
  * 화면 1 — Delegations (PLAN §7): Agent 연결, 대상/행위 범위, 유효기간,
  * 제한, 철회 버튼. 등록은 intent 생성 → 위임 등록 2단계 (기존 Owner API).
+ *
+ * RS-D6-S2 — i18n(EN/KO, 기본 EN).
  */
 
 export interface OwnerDelegationRow {
@@ -27,13 +30,14 @@ interface OwnerConnectionRow {
   last_seen_at: string | null;
 }
 
-const ACTION_OPTIONS: Array<{ value: string; label: string }> = [
-  { value: "list_test_contacts", label: "수신처 목록 조회 (L0)" },
-  { value: "create_draft", label: "초안 저장 (L1)" },
-  { value: "send_test_email", label: "테스트 이메일 발송 (L2/L3)" },
+const ACTION_OPTIONS: Array<{ value: string; labelKey: "del.actL0" | "del.actL1" | "del.actL23" }> = [
+  { value: "list_test_contacts", labelKey: "del.actL0" },
+  { value: "create_draft", labelKey: "del.actL1" },
+  { value: "send_test_email", labelKey: "del.actL23" },
 ];
 
 export function Delegations({ token }: { token: string }) {
+  const t = useT();
   const [rows, setRows] = useState<OwnerDelegationRow[]>([]);
   const [connections, setConnections] = useState<OwnerConnectionRow[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -59,9 +63,9 @@ export function Delegations({ token }: { token: string }) {
         prev === "" ? (connRes.connections[0]?.connection_id ?? "") : prev
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "조회에 실패했습니다");
+      setError(err instanceof Error ? err.message : t("common.loadFail"));
     }
-  }, [token]);
+  }, [token, t]);
 
   useEffect(() => {
     void load();
@@ -91,12 +95,12 @@ export function Delegations({ token }: { token: string }) {
         method: "POST",
         body,
       });
-      setNotice("위임이 등록되었습니다.");
+      setNotice(t("del.registered"));
       setDescription("");
       setRecipient("");
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "등록에 실패했습니다");
+      setError(err instanceof Error ? err.message : t("del.registerFail"));
     } finally {
       setBusy(false);
     }
@@ -108,10 +112,10 @@ export function Delegations({ token }: { token: string }) {
     setNotice(null);
     try {
       await apiFetch(`/api/owner/delegations/${id}/revoke`, token, { method: "POST" });
-      setNotice("위임을 철회했습니다.");
+      setNotice(t("del.revokedNotice"));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "철회에 실패했습니다");
+      setError(err instanceof Error ? err.message : t("del.revokeFail"));
     } finally {
       setBusy(false);
     }
@@ -125,20 +129,20 @@ export function Delegations({ token }: { token: string }) {
 
   return (
     <section>
-      <h2>Delegations</h2>
+      <h2>{t("del.tab")}</h2>
       {error !== null && <p className="error">{error}</p>}
       {notice !== null && <p className="notice">{notice}</p>}
 
       <table>
         <thead>
           <tr>
-            <th>의도</th>
-            <th>연결</th>
-            <th>허용 행위</th>
-            <th>수신처</th>
-            <th>유효기간</th>
-            <th>한도</th>
-            <th>상태</th>
+            <th>{t("del.thIntent")}</th>
+            <th>{t("del.thConn")}</th>
+            <th>{t("del.thActions")}</th>
+            <th>{t("del.thRecipient")}</th>
+            <th>{t("del.thValid")}</th>
+            <th>{t("del.thLimit")}</th>
+            <th>{t("del.thStatus")}</th>
             <th />
           </tr>
         </thead>
@@ -146,7 +150,7 @@ export function Delegations({ token }: { token: string }) {
           {rows.length === 0 && (
             <tr>
               <td colSpan={8} className="muted">
-                위임이 없습니다 — 아래 양식으로 등록하세요.
+                {t("del.empty")}
               </td>
             </tr>
           )}
@@ -169,7 +173,11 @@ export function Delegations({ token }: { token: string }) {
               <td>{isoOrDash(r.valid_until)}</td>
               <td>{r.max_actions ?? "—"}</td>
               <td>
-                {r.revoked ? <span className="badge revoked">철회됨</span> : <span className="badge active">활성</span>}
+                {r.revoked ? (
+                  <span className="badge revoked">{t("del.revoked")}</span>
+                ) : (
+                  <span className="badge active">{t("del.active")}</span>
+                )}
               </td>
               <td>
                 <button
@@ -177,7 +185,7 @@ export function Delegations({ token }: { token: string }) {
                   disabled={r.revoked || busy}
                   onClick={() => void revoke(r.delegation_id)}
                 >
-                  철회
+                  {t("del.revokeBtn")}
                 </button>
               </td>
             </tr>
@@ -186,9 +194,9 @@ export function Delegations({ token }: { token: string }) {
       </table>
 
       <form className="card form" onSubmit={(e) => void submit(e)}>
-        <h3>위임 등록</h3>
+        <h3>{t("del.formTitle")}</h3>
         <label>
-          의도 설명
+          {t("del.intentLabel")}
           <textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
@@ -196,23 +204,23 @@ export function Delegations({ token }: { token: string }) {
             minLength={1}
             maxLength={2000}
             rows={2}
-            placeholder="예: 가상 거래처 진행 상황 테스트 메일 전달 (비민감 fixture)"
+            placeholder={t("del.intentPh")}
           />
         </label>
         <label>
-          Agent 연결
+          {t("del.connLabel")}
           <select value={connectionId} onChange={(e) => setConnectionId(e.target.value)} required>
-            {connections.length === 0 && <option value="">연결 없음 — Agent 최초 호출 필요</option>}
+            {connections.length === 0 && <option value="">{t("del.noConn")}</option>}
             {connections.map((c) => (
               <option key={c.connection_id} value={c.connection_id}>
                 {shortId(c.connection_id)} ({c.auth_subject})
-                {c.active ? "" : " [비활성]"}
+                {c.active ? "" : ` ${t("del.inactive")}`}
               </option>
             ))}
           </select>
         </label>
         <fieldset>
-          <legend>허용 행위</legend>
+          <legend>{t("del.actionsLegend")}</legend>
           {ACTION_OPTIONS.map((opt) => (
             <label key={opt.value} className="check">
               <input
@@ -220,13 +228,13 @@ export function Delegations({ token }: { token: string }) {
                 checked={actions.includes(opt.value)}
                 onChange={() => toggleAction(opt.value)}
               />
-              {opt.label}
+              {t(opt.labelKey)}
             </label>
           ))}
         </fieldset>
         <div className="row">
           <label>
-            허용 수신처 (고정 테스트 주소)
+            {t("del.recipientLabel")}
             <input
               type="text"
               value={recipient}
@@ -237,7 +245,7 @@ export function Delegations({ token }: { token: string }) {
             />
           </label>
           <label>
-            유효(분)
+            {t("del.minutesLabel")}
             <input
               type="number"
               value={minutes}
@@ -248,18 +256,18 @@ export function Delegations({ token }: { token: string }) {
             />
           </label>
           <label>
-            발송 한도 (선택)
+            {t("del.maxLabel")}
             <input
               type="number"
               value={maxActions}
               onChange={(e) => setMaxActions(e.target.value)}
               min={1}
-              placeholder="비우면 제한 없음"
+              placeholder={t("del.maxPh")}
             />
           </label>
         </div>
         <button type="submit" disabled={busy || actions.length === 0 || connectionId === ""}>
-          {busy ? "처리 중…" : "위임 등록"}
+          {busy ? t("common.processing") : t("del.submitBtn")}
         </button>
       </form>
     </section>

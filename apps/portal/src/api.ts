@@ -3,6 +3,8 @@
  * 에러 봉투 계약(contracts/errors.ts)의 error/message만 표시 — 내부 상세 없음.
  */
 
+import { t } from "./i18n";
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -54,7 +56,7 @@ export async function apiFetch<T>(path: string, token: string, init?: ApiRequest
 export async function downloadJson(path: string, token: string, filename: string): Promise<void> {
   const res = await fetch(path, { headers: { authorization: `Bearer ${token}` } });
   if (!res.ok) {
-    throw new ApiError(res.status, "download_failed", `다운로드 실패 (HTTP ${res.status})`);
+    throw new ApiError(res.status, "download_failed", t("common.apiDownloadFail", res.status));
   }
   const blob = await res.blob();
   const url = URL.createObjectURL(blob);

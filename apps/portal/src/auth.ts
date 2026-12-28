@@ -9,6 +9,8 @@
  *   (redirect URI origin 파생)로 허용된다 (S2 실측 게이트 — ACAO 헤더).
  */
 
+import { t } from "./i18n";
+
 const PKCE_KEY = "rs_portal_pkce";
 
 export interface AuthEndpoints {
@@ -45,18 +47,18 @@ async function sha256Base64url(text: string): Promise<string> {
 export async function discoverAuth(): Promise<AuthEndpoints> {
   const metaRes = await fetch("/.well-known/oauth-protected-resource");
   if (!metaRes.ok) {
-    throw new Error(`메타데이터 조회 실패 (${metaRes.status})`);
+    throw new Error(t("auth.metaFail", metaRes.status));
   }
   const meta = (await metaRes.json()) as { authorization_servers?: unknown };
   const servers = meta.authorization_servers;
   const issuer =
     Array.isArray(servers) && typeof servers[0] === "string" ? servers[0] : undefined;
   if (issuer === undefined) {
-    throw new Error("메타데이터에 authorization_servers가 없습니다");
+    throw new Error(t("auth.metaNoServers"));
   }
   const cfgRes = await fetch(`${issuer}/.well-known/openid-configuration`);
   if (!cfgRes.ok) {
-    throw new Error(`OIDC discovery 실패 (${cfgRes.status})`);
+    throw new Error(t("auth.discoveryFail", cfgRes.status));
   }
   const cfg = (await cfgRes.json()) as {
     authorization_endpoint?: unknown;
@@ -66,7 +68,7 @@ export async function discoverAuth(): Promise<AuthEndpoints> {
     typeof cfg.authorization_endpoint !== "string" ||
     typeof cfg.token_endpoint !== "string"
   ) {
-    throw new Error("OIDC discovery 응답에 endpoint가 없습니다");
+    throw new Error(t("auth.discoveryNoEndpoint"));
   }
   return {
     issuer,
@@ -107,7 +109,7 @@ export async function completeLogin(): Promise<string | null> {
   const error = params.get("error");
   if (error !== null) {
     window.history.replaceState({}, "", window.location.pathname);
-    throw new Error(`로그인이 거부되었습니다: ${error}`);
+    throw new Error(t("auth.loginDenied", error));
   }
   const code = params.get("code");
   if (code === null) {
@@ -117,7 +119,7 @@ export async function completeLogin(): Promise<string | null> {
   sessionStorage.removeItem(PKCE_KEY);
   window.history.replaceState({}, "", window.location.pathname);
   if (savedRaw === null) {
-    throw new Error("로그인 상태(PKCE)가 없습니다 — 다시 로그인하세요");
+    throw new Error(t("auth.noPkce"));
   }
   const saved = JSON.parse(savedRaw) as {
     verifier: string;
@@ -127,7 +129,7 @@ export async function completeLogin(): Promise<string | null> {
   };
   const state = params.get("state");
   if (state !== saved.state) {
-    throw new Error("state 불일치 — 로그인을 다시 진행하세요");
+    throw new Error(t("auth.stateMismatch"));
   }
   const ep = await discoverAuth();
   const res = await fetch(ep.tokenEndpoint, {
@@ -142,11 +144,11 @@ export async function completeLogin(): Promise<string | null> {
     }),
   });
   if (!res.ok) {
-    throw new Error(`토큰 교환 실패 (${res.status})`);
+    throw new Error(t("auth.tokenFail", res.status));
   }
   const body = (await res.json()) as { access_token?: unknown };
   if (typeof body.access_token !== "string" || body.access_token === "") {
-    throw new Error("토큰 응답에 access_token이 없습니다");
+    throw new Error(t("auth.noAccessToken"));
   }
   return body.access_token;
 }

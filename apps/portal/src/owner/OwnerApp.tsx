@@ -2,41 +2,47 @@ import { useState } from "react";
 import { Audit } from "./Audit";
 import { Delegations } from "./Delegations";
 import { PendingActions } from "./PendingActions";
+import { LangSwitch } from "../LangSwitch";
+import { useT, type TKey } from "../i18n";
 
 /**
  * Owner Portal 셸 — PLAN §7 화면 3종 (Delegations / Pending Actions /
  * Audit·SMTP Delivery). 탭 전환은 클라이언트 상태(라우터 라이브러리 없음 —
  * RS-D4 계획서 D-1 의존성 최소화).
+ *
+ * RS-D6-S2 — i18n(EN/KO, 기본 EN) + LangSwitch(topbar).
  */
 
 type Tab = "pending" | "delegations" | "audit";
 
-const TABS: Array<{ id: Tab; label: string }> = [
-  { id: "pending", label: "Pending Actions" },
-  { id: "delegations", label: "Delegations" },
-  { id: "audit", label: "Audit / Delivery" },
+const TABS: Array<{ id: Tab; labelKey: TKey }> = [
+  { id: "pending", labelKey: "pa.tab" },
+  { id: "delegations", labelKey: "del.tab" },
+  { id: "audit", labelKey: "audit.tab" },
 ];
 
 export function OwnerApp({ token, onLogout }: { token: string; onLogout: () => void }) {
+  const t = useT();
   const [tab, setTab] = useState<Tab>("pending");
   return (
     <div className="shell">
       <header className="topbar">
         <strong>Record Seal — Owner Portal</strong>
         <nav>
-          {TABS.map((t) => (
+          {TABS.map((item) => (
             <button
-              key={t.id}
+              key={item.id}
               type="button"
-              className={tab === t.id ? "tab active" : "tab"}
-              onClick={() => setTab(t.id)}
+              className={tab === item.id ? "tab active" : "tab"}
+              onClick={() => setTab(item.id)}
             >
-              {t.label}
+              {t(item.labelKey)}
             </button>
           ))}
         </nav>
+        <LangSwitch />
         <button type="button" onClick={onLogout}>
-          로그아웃
+          {t("common.logout")}
         </button>
       </header>
       <main>
@@ -44,11 +50,7 @@ export function OwnerApp({ token, onLogout }: { token: string; onLogout: () => v
         {tab === "delegations" && <Delegations token={token} />}
         {tab === "audit" && <Audit token={token} />}
       </main>
-      <footer className="muted small">
-        fixture 전용 시연 환경(PLAN §7) · 이 화면은 조회와 veto만 수행합니다 — 발송
-        (SMTP) 실행은 서버 워커가 결정론적으로 처리하며, 화면에서 직접 발송하지
-        않습니다.
-      </footer>
+      <footer className="muted small">{t("owner.footer")}</footer>
     </div>
   );
 }

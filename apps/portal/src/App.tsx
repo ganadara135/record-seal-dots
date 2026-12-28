@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { completeLogin, isCallbackPath, startLogin } from "./auth";
 import { AgentApp } from "./agent/AgentApp";
 import { OwnerApp } from "./owner/OwnerApp";
+import { LangSwitch } from "./LangSwitch";
+import { useT } from "./i18n";
 
 /**
  * Portal 루트 — callback 토큰 교환 → 영역별 앱 (RS-D4 S2 owner / S3 agent).
@@ -9,6 +11,8 @@ import { OwnerApp } from "./owner/OwnerApp";
  * 인증/라우트 분리는 PLAN §7 "Owner 로그인 정보와 세션 공유 금지"의
  * 서버 측 대응(스코프 가드)과 함께 logical 분리다 — Keycloak SSO 세션은
  * IdP 측 공유가 기본이며, 통제는 /api 스코프 403이 수행한다 (ADR-002 보강).
+ *
+ * RS-D6-S2 — i18n(EN/KO, 기본 EN) + 공개 사용 가이드 + 데모 계정 카드.
  */
 
 const OWNER_LOGIN = {
@@ -28,6 +32,7 @@ type LoginConfig = { clientId: string; callbackPath: string; scopes: string };
 type DemoInfo = { user: string; password: string };
 
 export default function App() {
+  const t = useT();
   const area: Area = window.location.pathname.startsWith("/portal/agent")
     ? "agent"
     : "owner";
@@ -75,7 +80,7 @@ export default function App() {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "로그인 처리에 실패했습니다");
+          setError(err instanceof Error ? err.message : t("login.flowFail"));
         }
       } finally {
         if (!cancelled) {
@@ -83,16 +88,13 @@ export default function App() {
         }
       }
     })();
-    return () => {
-      cancelled = true;
-    };
   }, []);
 
   const handleLogin = useCallback((opts: LoginConfig) => {
     setLoginBusy(true);
     setError(null);
     void startLogin(opts).catch((err: unknown) => {
-      setError(err instanceof Error ? err.message : "로그인 시작에 실패했습니다");
+      setError(err instanceof Error ? err.message : t("login.startFail"));
       setLoginBusy(false);
     });
     // 성공 시 페이지가 이동(assign)되므로 busy 유지
@@ -102,7 +104,7 @@ export default function App() {
     return (
       <div className="shell">
         <div className="card">
-          <p>로그인 처리 중…</p>
+          <p>{t("login.booting")}</p>
         </div>
       </div>
     );
@@ -119,46 +121,34 @@ export default function App() {
   return (
     <div className="shell">
       <div className="card login-card">
-        <h1>Record Seal Portal</h1>
-        <p className="muted">Keycloak 로그인 — authorization code + PKCE</p>
+        <div className="login-top">
+          <h1>Record Seal Portal</h1>
+          <LangSwitch />
+        </div>
+        <p className="muted">{t("login.subtitle")}</p>
         {error !== null && <p className="error">{error}</p>}
         <div className="login-actions">
           <button type="button" onClick={() => handleLogin(OWNER_LOGIN)} disabled={loginBusy}>
-            Owner 로그인
+            {t("login.ownerBtn")}
           </button>
           <button type="button" onClick={() => handleLogin(AGENT_LOGIN)} disabled={loginBusy}>
-            Agent 로그인
+            {t("login.agentBtn")}
           </button>
         </div>
-        <p className="muted small">
-          Owner = 위임 등록/철회·veto·감사 조회(PLAN §7 화면 3종). Agent = scope 조회·요청
-          등록·상태 조회(경로 B 대체 접점 — 요청만 등록하며 실행하지 않는다). 토큰은
-          메모리에만 보관되므로 새로고침 시 재로그인이 필요합니다.
-        </p>
+        <p className="muted small">{t("login.hint")}</p>
         <div className="guide">
-          <h2>사용 방법</h2>
+          <h2>{t("guide.title")}</h2>
           <ol>
-            <li>
-              Record Seal은 <strong>AI 에이전트 행위를 기록·봉인</strong>하는 MCP 서버입니다 —
-              중요한 행위는 Owner 검토(검토창)를 통과해야만 실행됩니다.
-            </li>
-            <li>
-              바로 체험: 아래 데모 계정(또는 자기 계정)으로 로그인 → <em>Owner 로그인</em>.
-            </li>
-            <li>
-              Owner: 위임 등록 → 검토창 내 승인/거부(veto) → 영수증(receipt)·감사 조회.
-            </li>
-            <li>
-              Agent: dots/ChatGPT에서 MCP(<code>https://mcp.sas-security.site/mcp</code>)로
-              연결 후 rs_ping 등 도구 호출.
-            </li>
-            <li>증거: receipt·Witness digest·SMTP 발송 이력 대조.</li>
+            <li>{t("guide.s1")}</li>
+            <li>{t("guide.s2")}</li>
+            <li>{t("guide.s3")}</li>
+            <li>{t("guide.s4")}</li>
+            <li>{t("guide.s5")}</li>
           </ol>
           {demo !== null && (
             <div className="demo-card">
               <p>
-                <strong>데모 계정</strong> — 공개 자격증명입니다. 데이터는 데모 principal별로
-                격리되며 주기 초기화될 수 있습니다.
+                <strong>{t("guide.demoTitle")}</strong> — {t("guide.demoNote")}
               </p>
               <p className="muted small">
                 username <code>{demo.user}</code> · password <code>{demo.password}</code>
@@ -169,15 +159,11 @@ export default function App() {
                   void navigator.clipboard?.writeText(`${demo.user}\n${demo.password}`);
                 }}
               >
-                자격증명 복사
+                {t("guide.demoCopy")}
               </button>
             </div>
           )}
-          <p className="muted small">
-            비밀번호 없는 입장: 위 데모 카드가 공개 자격증명 기반 zero-friction 입장 경로입니다.
-            실사용자 온보딩은 Keycloak email OTP 자체 등록(무비밀번호)이 선택지입니다
-            (RS-D6 계획서 참조).
-          </p>
+          <p className="muted small">{t("guide.passwordless")}</p>
         </div>
       </div>
     </div>

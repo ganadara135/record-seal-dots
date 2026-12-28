@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch, downloadJson, isoOrDash, shortId } from "../api";
+import { useT } from "../i18n";
 
 /**
  * 화면 3 — Audit / SMTP Delivery (PLAN §7): 요청 상태, 요청 ID, digest,
@@ -9,6 +10,8 @@ import { apiFetch, downloadJson, isoOrDash, shortId } from "../api";
  * 감사 체인은 서버의 prev_digest 연결을 순서대로 표시한다 (해시 체인만으로
  * 재작성 방지를 주장하지 않는다 — PLAN §5.2 한계 문서화). digest 독립
  * 재계산은 tools/d2-verify.mjs / witness-verify.mjs CLI(S4 E2E 대조).
+ *
+ * RS-D6-S2 — i18n(EN/KO, 기본 EN).
  */
 
 interface RequestSummaryRow {
@@ -71,6 +74,7 @@ interface RequestDetail {
 }
 
 export function Audit({ token }: { token: string }) {
+  const t = useT();
   const [rows, setRows] = useState<RequestSummaryRow[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<RequestDetail | null>(null);
@@ -86,9 +90,9 @@ export function Audit({ token }: { token: string }) {
       setRows(res.requests);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "조회에 실패했습니다");
+      setError(err instanceof Error ? err.message : t("common.loadFail"));
     }
-  }, [token]);
+  }, [token, t]);
 
   useEffect(() => {
     void loadList();
@@ -102,7 +106,7 @@ export function Audit({ token }: { token: string }) {
       setSelectedId(requestId);
       setDetail(d);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "상세 조회에 실패했습니다");
+      setError(err instanceof Error ? err.message : t("common.detailFail"));
     }
   };
 
@@ -121,18 +125,18 @@ export function Audit({ token }: { token: string }) {
         token,
         `receipt-${requestId.slice(0, 8)}.json`
       );
-      setNotice("receipt를 다운로드했습니다 — tools/witness-verify.mjs 대조에 사용 (D5).");
+      setNotice(t("audit.receiptNotice"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "다운로드에 실패했습니다");
+      setError(err instanceof Error ? err.message : t("common.downloadFail"));
     }
   };
 
   if (selectedId !== null && detail !== null) {
     return (
       <section>
-        <h2>Audit 상세</h2>
+        <h2>{t("audit.detailTitle")}</h2>
         <button type="button" onClick={backToList}>
-          ← 목록으로
+          {t("audit.back")}
         </button>
         {error !== null && <p className="error">{error}</p>}
         {notice !== null && <p className="notice">{notice}</p>}
@@ -144,18 +148,18 @@ export function Audit({ token }: { token: string }) {
             {detail.level !== null && <span className="badge">{detail.level}</span>}
           </div>
           <dl className="detail-grid">
-            <dt>행위</dt>
+            <dt>{t("audit.dtAction")}</dt>
             <dd>{detail.action_type}</dd>
-            <dt>수신처</dt>
+            <dt>{t("audit.dtTarget")}</dt>
             <dd>{detail.target ?? "—"}</dd>
-            <dt>fixture</dt>
+            <dt>{t("audit.dtFixture")}</dt>
             <dd>
               {detail.fixture_id ?? "—"}
               {detail.fixture_classification !== null
                 ? ` (${detail.fixture_classification})`
                 : ""}
             </dd>
-            <dt>정책 버전</dt>
+            <dt>{t("audit.dtPolicy")}</dt>
             <dd>{detail.policy_version ?? "—"}</dd>
             <dt>action_hash</dt>
             <dd className="hash" title={detail.action_hash}>
@@ -165,38 +169,41 @@ export function Audit({ token }: { token: string }) {
             <dd className="hash" title={detail.input_hash ?? ""}>
               {detail.input_hash ?? "—"}
             </dd>
-            <dt>접수</dt>
+            <dt>{t("audit.dtCreated")}</dt>
             <dd>{isoOrDash(detail.created_at)}</dd>
-            <dt>만료</dt>
+            <dt>{t("audit.dtExpires")}</dt>
             <dd>{isoOrDash(detail.expires_at)}</dd>
-            <dt>검토시간</dt>
+            <dt>{t("audit.dtReview")}</dt>
             <dd>{isoOrDash(detail.review_until)}</dd>
-            <dt>실행 시각</dt>
+            <dt>{t("audit.dtExecuted")}</dt>
             <dd>{isoOrDash(detail.executed_at)}</dd>
           </dl>
         </div>
 
         {detail.delivery !== null && (
           <div className="card">
-            <h3>SMTP Delivery {detail.delivery.transport_mode === "TEST_DOUBLE" ? "(TEST_DOUBLE)" : "(GMAIL_SMTP)"}</h3>
+            <h3>
+              SMTP Delivery{" "}
+              {detail.delivery.transport_mode === "TEST_DOUBLE" ? "(TEST_DOUBLE)" : "(GMAIL_SMTP)"}
+            </h3>
             <dl className="detail-grid">
               <dt>Message-ID</dt>
               <dd className="hash">{detail.delivery.message_id}</dd>
-              <dt>수신처</dt>
+              <dt>{t("audit.dtTarget")}</dt>
               <dd>{detail.delivery.target}</dd>
-              <dt>결과</dt>
+              <dt>{t("del.thStatus")}</dt>
               <dd>
                 <span className={`badge result-${detail.delivery.result ?? "none"}`}>
-                  {detail.delivery.result ?? "(미시도)"}
+                  {detail.delivery.result ?? t("audit.notAttempted")}
                 </span>
               </dd>
-              <dt>오분류</dt>
+              <dt>{t("audit.dtMisclass")}</dt>
               <dd>{detail.delivery.error_category ?? "—"}</dd>
-              <dt>선점</dt>
+              <dt>{t("audit.dtClaimed")}</dt>
               <dd>{isoOrDash(detail.delivery.claimed_at)}</dd>
-              <dt>시도</dt>
+              <dt>{t("audit.dtAttempted")}</dt>
               <dd>{isoOrDash(detail.delivery.attempted_at)}</dd>
-              <dt>접수</dt>
+              <dt>{t("audit.dtCreated")}</dt>
               <dd>{isoOrDash(detail.delivery.accepted_at)}</dd>
             </dl>
           </div>
@@ -204,7 +211,7 @@ export function Audit({ token }: { token: string }) {
 
         {detail.receipt !== null && (
           <div className="card">
-            <h3>Witness receipt (독립 ACK)</h3>
+            <h3>{t("audit.receiptTitle")}</h3>
             <dl className="detail-grid">
               <dt>witness_id</dt>
               <dd className="hash">{detail.receipt.witness_id}</dd>
@@ -212,24 +219,24 @@ export function Audit({ token }: { token: string }) {
               <dd className="hash" title={detail.receipt.action_hash}>
                 {detail.receipt.action_hash}
               </dd>
-              <dt>서명 시각</dt>
+              <dt>{t("audit.dtSigned")}</dt>
               <dd>{isoOrDash(detail.receipt.signed_at)}</dd>
             </dl>
             <button type="button" onClick={() => void downloadReceipt(detail.request_id)}>
-              receipt 원본 다운로드
+              {t("audit.dlReceipt")}
             </button>
           </div>
         )}
 
         <div className="card">
-          <h3>감사 체인 ({detail.audit_events.length}건)</h3>
+          <h3>{t("audit.chainTitle", detail.audit_events.length)}</h3>
           <table>
             <thead>
               <tr>
                 <th>#</th>
-                <th>이벤트</th>
-                <th>actor</th>
-                <th>시각</th>
+                <th>{t("audit.thEvent")}</th>
+                <th>{t("audit.thActor")}</th>
+                <th>{t("audit.thTime")}</th>
                 <th>digest</th>
                 <th>prev_digest</th>
                 <th>details</th>
@@ -262,26 +269,26 @@ export function Audit({ token }: { token: string }) {
 
   return (
     <section>
-      <h2>Audit / SMTP Delivery</h2>
+      <h2>{t("audit.listTitle")}</h2>
       {error !== null && <p className="error">{error}</p>}
       {notice !== null && <p className="notice">{notice}</p>}
       <table>
         <thead>
           <tr>
-            <th>요청</th>
-            <th>행위</th>
-            <th>수신처</th>
-            <th>fixture</th>
-            <th>등급</th>
-            <th>상태</th>
-            <th>접수 시각</th>
+            <th>{t("audit.thRequest")}</th>
+            <th>{t("audit.thAction")}</th>
+            <th>{t("audit.thRecipient")}</th>
+            <th>{t("audit.thFixture")}</th>
+            <th>{t("audit.thLevel")}</th>
+            <th>{t("audit.thStatus")}</th>
+            <th>{t("audit.thCreated")}</th>
           </tr>
         </thead>
         <tbody>
           {rows.length === 0 && (
             <tr>
               <td colSpan={7} className="muted">
-                요청이 없습니다.
+                {t("audit.empty")}
               </td>
             </tr>
           )}

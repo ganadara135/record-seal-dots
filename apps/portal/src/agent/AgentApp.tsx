@@ -1,5 +1,7 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { apiFetch, ApiError, isoOrDash, shortId } from "../api";
+import { LangSwitch } from "../LangSwitch";
+import { useT, type TKey } from "../i18n";
 
 /**
  * Agent Portal (경로 B 대체 접점 — PLAN §2.2/§7) 최소 화면:
@@ -9,6 +11,8 @@ import { apiFetch, ApiError, isoOrDash, shortId } from "../api";
  * 실행/veto/ACK/Owner API는 노출하지 않는다(ADR-003 불변식 2).
  * fixture만 표시(실제 사용자 데이터 없음). 요청은 "등록"만 — 실행은 서버
  * 워커가 결정론적으로 처리하며, SENDING/DELIVERY_UNKNOWN은 발송 성공이 아니다.
+ *
+ * RS-D6-S2 — i18n(EN/KO, 기본 EN) + LangSwitch(topbar).
  */
 
 interface AgentDelegation {
@@ -31,32 +35,34 @@ interface RequestResult {
 
 type Tab = "scope" | "request" | "status";
 
-const TABS: Array<{ id: Tab; label: string }> = [
-  { id: "scope", label: "Scope (위임)" },
-  { id: "request", label: "요청 생성" },
-  { id: "status", label: "상태 조회" },
+const TABS: Array<{ id: Tab; labelKey: TKey }> = [
+  { id: "scope", labelKey: "agent.tabScope" },
+  { id: "request", labelKey: "agent.tabRequest" },
+  { id: "status", labelKey: "agent.tabStatus" },
 ];
 
 export function AgentApp({ token, onLogout }: { token: string; onLogout: () => void }) {
+  const t = useT();
   const [tab, setTab] = useState<Tab>("scope");
   return (
     <div className="shell">
       <header className="topbar">
         <strong>Record Seal — Agent Portal</strong>
         <nav>
-          {TABS.map((t) => (
+          {TABS.map((item) => (
             <button
-              key={t.id}
+              key={item.id}
               type="button"
-              className={tab === t.id ? "tab active" : "tab"}
-              onClick={() => setTab(t.id)}
+              className={tab === item.id ? "tab active" : "tab"}
+              onClick={() => setTab(item.id)}
             >
-              {t.label}
+              {t(item.labelKey)}
             </button>
           ))}
         </nav>
+        <LangSwitch />
         <button type="button" onClick={onLogout}>
-          로그아웃
+          {t("common.logout")}
         </button>
       </header>
       <main>
@@ -64,16 +70,14 @@ export function AgentApp({ token, onLogout }: { token: string; onLogout: () => v
         {tab === "request" && <RequestView token={token} />}
         {tab === "status" && <StatusView token={token} />}
       </main>
-      <footer className="muted small">
-        이 화면은 요청만 등록합니다 — 실행(SMTP 발송)은 서버 워커가 결정론적으로 처리합니다.
-        READY/WAITING_ACK/SENDING/DELIVERY_UNKNOWN은 발송 성공을 의미하지 않습니다.
-      </footer>
+      <footer className="muted small">{t("agent.footer")}</footer>
     </div>
   );
 }
 
 /** 위임 목록 로딩 (Scope/Request 공용 — 상대 검증:직전 등록분 포함). */
 function useDelegations(token: string) {
+  const t = useT();
   const [rows, setRows] = useState<AgentDelegation[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -85,11 +89,11 @@ function useDelegations(token: string) {
       setRows(res);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "조회에 실패했습니다");
+      setError(err instanceof Error ? err.message : t("common.loadFail"));
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, t]);
 
   useEffect(() => {
     void load();
@@ -99,14 +103,15 @@ function useDelegations(token: string) {
 }
 
 function ScopeView({ token }: { token: string }) {
+  const t = useT();
   const { rows, error, loading, reload } = useDelegations(token);
   return (
     <section>
-      <h2>위임된 범위</h2>
+      <h2>{t("agent.scopeTitle")}</h2>
       {error !== null && <p className="error">{error}</p>}
-      {loading && <p className="muted">불러오는 중…</p>}
+      {loading && <p className="muted">{t("common.loading")}</p>}
       {!loading && rows.length === 0 && (
-        <p className="muted">활성 위임이 없습니다 — Owner에게 위임 등록을 요청하세요.</p>
+        <p className="muted">{t("agent.scopeEmpty")}</p>
       )}
       <div className="cards">
         {rows.map((r) => (
@@ -115,7 +120,7 @@ function ScopeView({ token }: { token: string }) {
               <strong title={r.delegation_id}>{shortId(r.delegation_id)}</strong>
             </div>
             <dl className="detail-grid">
-              <dt>허용 행위</dt>
+              <dt>{t("agent.dtAllowedActions")}</dt>
               <dd>
                 {r.actions.map((a) => (
                   <span key={a} className="chip">
@@ -123,24 +128,25 @@ function ScopeView({ token }: { token: string }) {
                   </span>
                 ))}
               </dd>
-              <dt>허용 수신처</dt>
+              <dt>{t("agent.dtAllowedRecipients")}</dt>
               <dd>{r.allowed_recipients.join(", ") || "—"}</dd>
-              <dt>유효기간</dt>
+              <dt>{t("agent.dtValidUntil")}</dt>
               <dd>{isoOrDash(r.valid_until)}</dd>
-              <dt>한도</dt>
+              <dt>{t("agent.dtLimit")}</dt>
               <dd>{r.max_actions ?? "—"}</dd>
             </dl>
           </div>
         ))}
       </div>
       <button type="button" onClick={() => void reload()}>
-        새로고침
+        {t("common.refresh")}
       </button>
     </section>
   );
 }
 
 function RequestView({ token }: { token: string }) {
+  const t = useT();
   const { rows, error: loadError, loading } = useDelegations(token);
   const [delegationId, setDelegationId] = useState("");
   const [actionType, setActionType] = useState("create_draft");
@@ -190,7 +196,7 @@ function RequestView({ token }: { token: string }) {
           ...(err.requestId === undefined ? {} : { requestId: err.requestId }),
         });
       } else {
-        setDenied({ message: err instanceof Error ? err.message : "요청에 실패했습니다" });
+        setDenied({ message: err instanceof Error ? err.message : t("agent.reqFail") });
       }
     } finally {
       setBusy(false);
@@ -200,31 +206,27 @@ function RequestView({ token }: { token: string }) {
   if (loading) {
     return (
       <section>
-        <p className="muted">위임 로딩 중…</p>
+        <p className="muted">{t("agent.loadingDelegations")}</p>
       </section>
     );
   }
   if (rows.length === 0) {
     return (
       <section>
-        <h2>요청 생성</h2>
-        <p className="muted">
-          활성 위임이 없습니다 — 요청을 등록할 수 없습니다. Owner에게 문의하세요.
-        </p>
+        <h2>{t("agent.tabRequest")}</h2>
+        <p className="muted">{t("agent.noDelegationsReq")}</p>
       </section>
     );
   }
 
   return (
     <section>
-      <h2>요청 생성 (등록만)</h2>
-      <p className="muted small">
-        서버에 등록된 고정 fixture만 사용 — 임의 수신처/자유 입력은 거부됩니다(DENIED).
-      </p>
+      <h2>{t("agent.reqTitle")}</h2>
+      <p className="muted small">{t("agent.reqDesc")}</p>
       {loadError !== null && <p className="error">{loadError}</p>}
       <form className="card form" onSubmit={(e) => void submit(e)}>
         <label>
-          위임
+          {t("agent.lblDelegation")}
           <select
             value={delegationId}
             onChange={(e) => setDelegationId(e.target.value)}
@@ -238,14 +240,14 @@ function RequestView({ token }: { token: string }) {
           </select>
         </label>
         <label>
-          행위
+          {t("agent.lblAction")}
           <select value={actionType} onChange={(e) => setActionType(e.target.value)}>
-            <option value="create_draft">create_draft (L1 초안)</option>
-            <option value="send_test_email">send_test_email (L2/L3 발송 요청)</option>
+            <option value="create_draft">{t("agent.optDraft")}</option>
+            <option value="send_test_email">{t("agent.optSend")}</option>
           </select>
         </label>
         <label>
-          수신처
+          {t("agent.lblRecipient")}
           <input
             type="text"
             value={recipient}
@@ -255,7 +257,7 @@ function RequestView({ token }: { token: string }) {
           />
         </label>
         <label>
-          Fixture ID
+          {t("agent.lblFixture")}
           <input
             type="text"
             value={fixtureId}
@@ -265,7 +267,7 @@ function RequestView({ token }: { token: string }) {
           />
         </label>
         <label>
-          Idempotency key
+          {t("agent.lblIdem")}
           <input
             type="text"
             value={idempotencyKey}
@@ -274,13 +276,13 @@ function RequestView({ token }: { token: string }) {
           />
         </label>
         <button type="submit" disabled={busy || delegationId === ""}>
-          {busy ? "처리 중…" : "요청 등록"}
+          {busy ? t("common.processing") : t("agent.submitReq")}
         </button>
       </form>
 
       {result !== null && (
         <div className="card">
-          <h3>접수됨</h3>
+          <h3>{t("agent.accepted")}</h3>
           <dl className="detail-grid">
             <dt>request_id</dt>
             <dd className="hash" title={result.request_id ?? ""}>
@@ -302,7 +304,7 @@ function RequestView({ token }: { token: string }) {
 
       {denied !== null && (
         <div className="card">
-          <h3>거부됨 (DENIED)</h3>
+          <h3>{t("agent.deniedTitle")}</h3>
           <p className="error">{denied.message}</p>
           {denied.requestId !== undefined && (
             <p className="muted small hash">request_id: {denied.requestId}</p>
@@ -314,6 +316,7 @@ function RequestView({ token }: { token: string }) {
 }
 
 function StatusView({ token }: { token: string }) {
+  const t = useT();
   const [requestId, setRequestId] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<RequestResult | null>(null);
@@ -332,7 +335,7 @@ function StatusView({ token }: { token: string }) {
         )
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "조회에 실패했습니다");
+      setError(err instanceof Error ? err.message : t("common.loadFail"));
     } finally {
       setBusy(false);
     }
@@ -340,10 +343,8 @@ function StatusView({ token }: { token: string }) {
 
   return (
     <section>
-      <h2>상태 조회</h2>
-      <p className="muted small">
-        WAITING_ACK/REVIEW_WINDOW는 완료로 안내하지 않습니다 — 접수 ID로 재조회하세요.
-      </p>
+      <h2>{t("agent.statusTitle")}</h2>
+      <p className="muted small">{t("agent.statusDesc")}</p>
       <form className="card form row" onSubmit={(e) => void lookup(e)}>
         <input
           type="text"
@@ -353,7 +354,7 @@ function StatusView({ token }: { token: string }) {
           required
         />
         <button type="submit" disabled={busy}>
-          {busy ? "조회 중…" : "조회"}
+          {busy ? t("agent.lookupBusy") : t("agent.lookupBtn")}
         </button>
       </form>
       {error !== null && <p className="error">{error}</p>}

@@ -394,3 +394,31 @@ label.check {
   margin: 0 0 6px;
   font-size: 13px;
 }
+
+/* RS-D6-S2 ? ?? ??? + ??? ?? ? */
+.login-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lang-switch {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.lang-switch .lang {
+  padding: 2px 8px;
+  font-size: 12px;
+  border: 1px solid var(--border, #d0d7de);
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.lang-switch .lang.active {
+  background: var(--accent, #0969da);
+  border-color: var(--accent, #0969da);
+  color: #fff;
+}
