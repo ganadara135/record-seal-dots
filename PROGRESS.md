@@ -1376,3 +1376,17 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
   access policies**(Trusted Hosts/Consent/URI matching 등) — ORB-4 재등록 직전 설정.
 - 잔여: ORB-4(플러그인 재등록·dots 재시험), P6 reserved IP, P7 터널 정리 결정,
   Phase 8 SMTP 실발송(승인 시), 브릿지 데드라인 리마인더 1/3.
+
+### 2026-12-28 — P7 터널 자산 정리 진행 (속기 46)
+
+- **고아 TXT 삭제 완료**: `_cf-custom-hostname.sas-security.site` TXT
+  (98f17c03-5231-4a0b-b374-f406c6505fd9) — DNS 콘솔 Edit→Delete로 제거
+  (터널 hostname 검증 잔여물).
+- **터널 rs-d0 삭제 = 사용자 수동 예정**: Zero Trust 앱(one.dash.cloudflare.com)이
+  browse 자동화에서 본문 미렌더링(내비만, #root innerText=0) → UI 자동화 불가.
+  수동 단계 전달됨(Zero Trust → Networks → Tunnels → rs-d0 → Delete).
+- 롤백 재작성 참조 기록: hostname 매핑 mcp→http://api:8787,
+  auth→http://keycloak:8080 · 터널 UUID 732e52f8-8d0f-4ca4-a3ef-f1fa1b4a368b ·
+  DNS A(129.203.129.54, DNS only)는 운영 경로로 유지.
+- 삭제 확인 후 조치: compose cloudflared 서비스 deprecated 주석, 로컬/VM
+  .env의 CLOUDFLARE_TUNNEL_TOKEN 행 정리(사용자 관리 파일 — 권고).
