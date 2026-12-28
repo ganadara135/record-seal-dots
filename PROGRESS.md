@@ -1298,3 +1298,27 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
 - 콘솔 UI 관찰 추가: 단계 이동은 **Next 버튼** 기준으로 함(스텝 버튼 직접
   클릭은 간헐 무효), accordion 재빌드 시 **SSH 키 값 유실** 발생(재입력
   필요), password manager popup이 Create 직전에도 간헐 등장(Escape로 제거).
+
+### 2026-12-28 — PAYG 전환 + E4 브릿지 생성 성공 + 배포 착수 (속기 42)
+
+- **PAYG 업그레이드 완료 확인**: 콘솔 "Upgrade and Manage Payment" → Plan
+  Type = Pay As You Go (사용자 실행). 기존 Universal Credits 구독(SGD 400
+  = $300 trial)은 1/24까지 유지 — 그 이후/소진 시 실결제.
+- **capacity 벽 재확인(shape 수준)**: A1 2/12, A1 4/24(방식 B), E5.Flex 1/6
+  모두 "Out of capacity … AD-1" — Tokyo AD-1의 shape 풀 고갈(무료/유료 무관).
+  방식 B(무료 초과분→리사이즈)는 capacity 벽으로 실행 불가 확인.
+- **방식 A 승인·실행**: 사용자 승인 후 **VM.Standard.E4.Flex 1 OCPU/6GB**
+  브릿지 생성 성공 — `record-seal-dots` / **129.203.129.54** / Running /
+  Dec 28 00:15 UTC / AD-1 FD-1 / Ubuntu 24.04 Minimal(x86_64). 예상 비용
+  참고: E5 1/6 = $45.94/월 다이얼로그, E4 1/6 실측은 Cost Analysis 추후.
+- **Phase 2~3 완료**: SSH OK(x86_64 Ubuntu 24.04.5, 5.9GB) → Docker
+  29.10.2 설치(get.docker.com, server x86_64) → `git clone`
+  (HEAD a6ddc38, public repo — 자격증명 불필요 확인).
+- **automation 정리**: 하트비트 v3 pause(인스턴스 생성으로 불필요),
+  **브릿지 데드라인 리마인더** 등록(2027-01-03 09:00 KST — 크레딧 잔액/
+  소진 예상일 점검 + 삭제 vs 유지 vs A1 재생성 결정 요청).
+- **잔여(ORB-3)**: .env 6키 scp(사용자) → VM에서 RS_SMTP_ENABLED=false
+  게이트 확인 → `docker compose -p rs-dots-poc up -d --build` → healthz/
+  portal/issuer 검증 → 터널 기동(사용자 확인 필요).
+- 편차 기록: ADR-004의 A1 2/12 → **E4.Flex 1/6 브릿지**(capacity) —
+  크레딧 소진 전 삭제 후 A1 무료 재생성 또는 사용자 결정(리마인더 참조).

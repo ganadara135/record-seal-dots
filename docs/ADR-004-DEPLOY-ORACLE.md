@@ -125,3 +125,20 @@ RS-D6(실증 영상) 전으로 이동.** ADR 본문(형상/네트워크/비밀/�
 사용자 승인 — public + main push (`ganadara135/record-seal-dots`, AGENTS.md
 정책 행 갱신, 커밋 27f70e0). VM의 코드 전달은 **git clone/pull**로 변경
 (public 저장소 — 자격증명/deploy key 불필요). zip+scp는 폴백으로 유지.
+
+## 실행 편차 (2026-12-28 — capacity wall + PAYG 전환 + E4 브릿지)
+
+사용자 승인 기록(대화): 방식 A(유료 브릿지) 진행 지시.
+
+- **형상 편차**: A1.Flex 2/12 → **VM.Standard.E4.Flex 1 OCPU/6GB 브릿지**.
+  사유: Tokyo(ap-tokyo-1, home region, AD-1) A1 풀이 shape 수준 고갈
+  (A1 2/12·4/24, E5 1/6 모두 "Out of capacity" — 무료/유료 무관, 속기 42).
+  이미지 x86_64(Ubuntu 24.04 Minimal) — 멀티아키 이미 compose 수정 0 유지.
+- **PAYG 전환**: 본문 "Pay-As-You-Go 전환은 불필요" 가정은 capacity wall
+  으로 무효화됨 — 브릿지 과금(크레딧 $300, 1/24까지) absorb 용으로
+  사용자 승인 후 전환(Plan Type = Pay As You Go 확인). Always Free 한도 내
+  사용분은 무료 유지(home region).
+- **브릿지 lifecycle**: 크레딧 소진(예상 ~1/4~1/8) 전 삭제 또는 A1 capacity
+  열림 시 A1 2/12 무료 재생성(fresh start 정책) — 리마인더 2027-01-03 09:00
+  KST 등록(automation). 공인 IP 변경은 터널/DNS hostname 기반이라 무영향.
+- **공인 IP**: 129.203.129.54 (브릿지) — 재작성 시 갱신 필요.
