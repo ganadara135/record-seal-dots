@@ -1322,3 +1322,18 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
   portal/issuer 검증 → 터널 기동(사용자 확인 필요).
 - 편차 기록: ADR-004의 A1 2/12 → **E4.Flex 1/6 브릿지**(capacity) —
   크레딧 소진 전 삭제 후 A1 무료 재생성 또는 사용자 결정(리마인더 참조).
+
+### 2026-12-28 — VM 스택 가동+검증 완료, 직접 공개 전환 계획 (속기 43)
+
+- **VM 스택 가동·검증 완료**(ORB-3 일부): `.env` scp(사용자) → chmod 600 + 키 6+1개
+  이름 대조 + RS_SMTP_ENABLED=false 게이트 → `compose up -d --build` →
+  4 컨테이너 healthy, healthz ok(0.2.0), portal 200, issuer/realm 200,
+  kc-bootstrap exit 0. issuer 문자열은 로컬(D5 검증본)과 동일.
+- keycloak은 호스트 미노출(설계) — 검증은 compose 네트워크 내 node fetch로 수행.
+- **사용자 지시: 터널 대신 직접 공개** → `docs/PLAN-DIRECT-EXPOSURE-v1.0.md` 작성
+  (P0 승인=지시). 설계: Caddy 컨테이너 ingress(80/443), DNS A DNS-only,
+  ACME http-01, 앱 URL 설정 변경 0(compose가 이미 공개 URL 기준), 롤백=터널 보존.
+- P2 코드측 완료: compose `proxy` 서비스(caddy:2-alpine)+`deploy/caddy/Caddyfile`
+  추가, `docker compose config` 검증 OK. ADR-004 대체 포인터 추가. TASKS ORB-5 [진행].
+- 잔여 순서: 커밋 → VM pull → P1 sec list(80/443) → P3 DNS A → P4 Caddy 기동
+  (ACME) → P5 공개 검증 → P6 reserved IP → P7 터널 정리 결정.

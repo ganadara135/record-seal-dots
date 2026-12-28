@@ -1,0 +1,18 @@
+# PLAN-DIRECT-EXPOSURE-v1.0 — 직접 공개 리버스 프록시 (Cloudflare Tunnel 대체)
+#
+# - 유일한 ingress: 80/443 호스트 게시, 앱 포트(api 8787/keycloak 8080)는 미노출 유지.
+# - TLS: Caddy 자동 ACME(http-01, 포트 80) — 발급/갱신 무운영.
+# - X-Forwarded-Proto/Host 자동 주입 → keycloak KC_PROXY_HEADERS=xforwarded,
+#   api TRUST_PROXY와 결합해 공개 issuer/클라이언트 IP를 올바로 계산한다.
+# - MCP Streamable HTTP(SSE)는 reverse_proxy가 자동 스트리밍 지원.
+#
+# 기동 전제: DNS(mcp/auth)가 이 VM의 공인 IP를 가리켜야 한다 (계획서 §4 P3 선행).
+# 롤백: DNS를 터널 CNAME으로 복원 후 `docker compose --profile tunnel up -d cloudflared`.
+
+mcp.sas-security.site {
+	reverse_proxy api:8787
+}
+
+auth.sas-security.site {
+	reverse_proxy keycloak:8080
+}
