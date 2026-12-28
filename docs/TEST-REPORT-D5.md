@@ -117,6 +117,22 @@ Gmail 수신 확인 여부 / 확인 시각 / 수신 증거: 성공(사용자 보
 3. D4 고아 데이터(rs-owner/rs-agent-web principal·만료 위임) — 방치(무해).
 4. GMAIL 모드엔 outbox .eml 캡처 없음(TEST_DOUBLE 전용 — 설계) — 증거는
    smtp_deliveries(실서버 응답 포함) + 메일함 대조.
+
+## 10. ORB-4 커트오버 재시험 보강 (Oracle 직접 공개, 2026-12-28)
+
+- 환경: Oracle VM `record-seal-dots`(브릿지 E4.Flex 129.203.129.54) — 직접 공개
+  (Caddy ingress + DNS A DNS-only + ACME), 터널 미개입(PLAN-DIRECT-EXPOSURE-v1.0).
+- 재시험(사용자 실측, dots/MCP): T-1(rs_ping) / T-2(rs_create_test_record,
+  라벨 `DOTS-ORB4-T02`) / T-3(rs_get_test_record) **성공**.
+- 서버 대조(VM postgres probe_records): `b8573bad-5dcc-43e4-94e7-4658458c4b23` /
+  `DOTS-ORB4-T02` / created_at `2026-12-28 10:39:28.669+00` / source `mcp` —
+  레코드 실존 + MCP 경로 생성 확인. (참고: 동일 09:59:46 UTC `GPT-D2-T02-test`
+  1건도 동일 경로로 존재 — 커트오버 직후 사용자 재확인 흔적으로 판단)
+- 플러그인 재등록 서버 반영: DCR 클라이언트 `3b16ccfd-2d13-4447-b582-b434324a84ef`
+  존재 확인(Keycloak realm rs-d0 clients 목록).
+- 판정: **PASS** (ORB-4 커트오버 재시험).
+- 제약: SMTP 실발송은 본 재시험 범위 외(3중 게이트 닫힘 유지, Phase 8 별도 승인).
+  T-2 라벨은 본 세션 제안 값(`DOTS-ORB4-T02`) 사용.
 5. T-D 메일 미수신은 서버 ledger(0행) + 사용자 관찰로 기록 — 메일함 부재 단독
    판정 아님(PLAN §11.4).
 

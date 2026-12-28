@@ -1395,3 +1395,15 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
   `:-` 기본값이라 타 서비스 무영향). compose cloudflared deprecated 주석
   추가(서비스 정의는 롤백 코드 경로로 보존). 로컬 .env 토큰 행은 사용자
   자가 정리(파일 오픈 확인).
+
+### 2026-12-28 — ORB-4 커트오버 재시험 PASS: dots T-1~3 + 서버 대조 (속기 47)
+
+- 플러그인 재등록(사용자) 완료 — 서버 반영 확인: DCR 클라이언트
+  `3b16ccfd-2d13-4447-b582-b434324a84ef` 존재(realm rs-d0).
+- dots 재시험 T-1(rs_ping)/T-2(rs_create_test_record)/T-3(rs_get_test_record)
+  성공(사용자 실측) — VM postgres 대조: probe_records
+  `b8573bad-5dcc-43e4-94e7-4658458c4b23` / `DOTS-ORB4-T02` /
+  2026-12-28 10:39:28.669+00 / source `mcp`.
+- TEST-REPORT-D5 §10 보강 섹션 추가(PASS 판정). TASKS ORB-4 [완료].
+- 다음: RS-D6(오류·호환성 보완·실증 영상·보안 최종 정리) + 잔여 결정
+  (P6 reserved IP, 브릿지 lifecycle 1/3 리마인더, Phase 8 SMTP 승인).
