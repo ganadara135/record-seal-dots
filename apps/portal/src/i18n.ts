@@ -44,7 +44,8 @@ const en = {
   "guide.demoTitle": "Demo account",
   "guide.demoNote":
     "Public credentials. Data is isolated per demo principal and may be reset periodically.",
-  "guide.demoCopy": "Copy credentials",
+  "guide.demoCopy": "Copy password",
+  "guide.demoDisabled": "Demo account is not enabled in this deployment.",
   "guide.passwordless":
     "Passwordless entry: the demo card above is the zero-friction path with public credentials. " +
     "For real onboarding, Keycloak email-OTP self-registration is the optional path (see RS-D6 plan).",
@@ -208,7 +209,8 @@ const ko: Record<TKey, string> = {
   "guide.s5": "증거: receipt·Witness digest·SMTP 발송 이력 대조.",
   "guide.demoTitle": "데모 계정",
   "guide.demoNote": "공개 자격증명입니다. 데이터는 데모 principal별로 격리되며 주기 초기화될 수 있습니다.",
-  "guide.demoCopy": "자격증명 복사",
+  "guide.demoCopy": "비밀번호 복사",
+  "guide.demoDisabled": "이 배포에서는 데모 계정이 비활성화되어 있습니다.",
   "guide.passwordless":
     "비밀번호 없는 입장: 위 데모 카드가 공개 자격증명 기반 zero-friction 입장 경로입니다. " +
     "실사용자 온보딩은 Keycloak email OTP 자체 등록(무비밀번호)이 선택지입니다 (RS-D6 계획서 참조).",

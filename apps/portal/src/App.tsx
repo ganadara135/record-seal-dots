@@ -145,24 +145,29 @@ export default function App() {
             <li>{t("guide.s4")}</li>
             <li>{t("guide.s5")}</li>
           </ol>
-          {demo !== null && (
-            <div className="demo-card">
-              <p>
-                <strong>{t("guide.demoTitle")}</strong> — {t("guide.demoNote")}
-              </p>
-              <p className="muted small">
-                username <code>{demo.user}</code> · password <code>{demo.password}</code>
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  void navigator.clipboard?.writeText(`${demo.user}\n${demo.password}`);
-                }}
-              >
-                {t("guide.demoCopy")}
-              </button>
-            </div>
-          )}
+          <div className="demo-card">
+            <p>
+              <strong>{t("guide.demoTitle")}</strong>
+              {demo !== null ? <> — {t("guide.demoNote")}</> : null}
+            </p>
+            {demo !== null ? (
+              <>
+                <p className="muted small">
+                  username <code>{demo.user}</code> · password <code>{demo.password}</code>
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(demo.password);
+                  }}
+                >
+                  {t("guide.demoCopy")}
+                </button>
+              </>
+            ) : (
+              <p className="muted small">{t("guide.demoDisabled")}</p>
+            )}
+          </div>
           <p className="muted small">{t("guide.passwordless")}</p>
         </div>
       </div>
