@@ -1356,3 +1356,11 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
   롤백: DNS CNAME 복원 + `--profile tunnel up -d cloudflared`.
 - 잔여: P6 reserved IP(강화), P7 터널 정리 결정(사용자), 포털 브라우저 로그인
   실측(사용자), 플러그인 재등록·dots 재시험(ORB-4), SMTP egress 실측(Phase 8).
+- **Keycloak 운영 조치(2026-12-28, VM realm)**: VM realm fresh라 수동 설정
+  부재 확인(admin API 프로브) → clients/scopes/realm defaults는 bootstrap으로
+  전량 준비됨 검증. 사용자 4명 생성(사용자 콘솔). **registrationAllowed
+  false→true 토글**(admin API PUT 204+검증 — DCR 전제). authorize 스모크:
+  rs-owner/rs-agent-web 공개 redirect 200, evil redirect 400(검증 작동).
+  잔여 수동(플러그인 재등록 시): Trusted Hosts=chatgpt.com·sender-match OFF·
+  Client URIs Must Match ON·Consent ON·Allowed Client Scopes+=openid (콘솔 —
+  trustedHosts는 realm 표현 필드 아님, D1 §0-5).
