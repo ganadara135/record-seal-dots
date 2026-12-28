@@ -25,6 +25,7 @@ const AGENT_LOGIN = {
 
 type Area = "owner" | "agent";
 type LoginConfig = { clientId: string; callbackPath: string; scopes: string };
+type DemoInfo = { user: string; password: string };
 
 export default function App() {
   const area: Area = window.location.pathname.startsWith("/portal/agent")
@@ -34,6 +35,32 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [booting, setBooting] = useState(isCallbackPath(window.location.pathname));
   const [loginBusy, setLoginBusy] = useState(false);
+  // RS-D6 — 데모 계정 카드(공개 정보). 게이트 off 시 null → 카드 숨김.
+  const [demo, setDemo] = useState<DemoInfo | null>(null);
+
+  useEffect(() => {
+    if (isCallbackPath(window.location.pathname)) {
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch("/api/demo-info");
+        if (!res.ok) {
+          return;
+        }
+        const json = (await res.json()) as { demo?: DemoInfo | null };
+        if (!cancelled) {
+          setDemo(json.demo ?? null);
+        }
+      } catch {
+        /* 데모 카드는 선택 정보 — fetch 실패 시 숨김(로그인 무영향) */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!isCallbackPath(window.location.pathname)) {
@@ -108,6 +135,50 @@ export default function App() {
           등록·상태 조회(경로 B 대체 접점 — 요청만 등록하며 실행하지 않는다). 토큰은
           메모리에만 보관되므로 새로고침 시 재로그인이 필요합니다.
         </p>
+        <div className="guide">
+          <h2>사용 방법</h2>
+          <ol>
+            <li>
+              Record Seal은 <strong>AI 에이전트 행위를 기록·봉인</strong>하는 MCP 서버입니다 —
+              중요한 행위는 Owner 검토(검토창)를통과해야만 실행됩니다.
+            </li>
+            <li>
+              바로 체험: 아래 데모 계정(또는 자기 계정)으로 로그인 → <em>Owner 로그인</em>.
+            </li>
+            <li>
+              Owner: 위임 등록 → 검토창 내 승인/거부(veto) → 영수증(receipt)·감사 조회.
+            </li>
+            <li>
+              Agent: dots/ChatGPT에서 MCP(<code>https://mcp.sas-security.site/mcp</code>)로
+              연결 후 rs_ping 등 도구 호출.
+            </li>
+            <li>증거: receipt·Witness digest·SMTP 발송 이력 대조.</li>
+          </ol>
+          {demo !== null && (
+            <div className="demo-card">
+              <p>
+                <strong>데모 계정</strong> — 공개 자격증명입니다. 데이터는 데모 principal별로
+                격리되며 주기 초기화될 수 있습니다.
+              </p>
+              <p className="muted small">
+                username <code>{demo.user}</code> · password <code>{demo.password}</code>
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(`${demo.user}\n${demo.password}`);
+                }}
+              >
+                자격증명 복사
+              </button>
+            </div>
+          )}
+          <p className="muted small">
+            비밀번호 없는 입장: 위 데모 카드가 공개 자격증명 기반 zero-friction 입장 경로입니다.
+            실사용자 온보딩은 Keycloak email OTP 자체 등록(무비밀번호)이 선택지입니다
+            (RS-D6 계획서 참조).
+          </p>
+        </div>
       </div>
     </div>
   );

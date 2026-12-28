@@ -353,3 +353,44 @@ label.check {
   margin: 0;
   word-break: break-word;
 }
+/* RS-D6 — 사용 가이드 + 데모 카드 (login card 하단 공개 섹션) */
+.guide {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border, #d0d7de);
+  text-align: left;
+}
+
+.guide h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+.guide ol {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+
+.guide li {
+  margin-bottom: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.guide code {
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.demo-card {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--border, #d0d7de);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.demo-card p {
+  margin: 0 0 6px;
+  font-size: 13px;
+}

@@ -204,6 +204,18 @@ async function main(): Promise<void> {
     }
   );
 
+  // RS-D6 — Portal 공개 사용 가이드 메타 + 데모 계정 (공개 엔드포인트).
+  // - 데모 자격증명은 env(RS_DEMO_ENABLED/RS_DEMO_USER/RS_DEMO_PASSWORD)로만 주입 —
+  //   저장소·코드·로그 미포함. 게이트 off 시 { demo: null }(Portal은 데모 카드 숨김).
+  // - 데모 비밀번호는 데모 카드 표시용 공개 자격증명(HTTPS same-origin fetch 전제).
+  //   데모 principal 데이터는 격리되며 주기 초기화될 수 있음을 Portal UI에 고지.
+  app.get("/api/demo-info", async () => ({
+    demo:
+      config.demoEnabled && config.demoUser !== "" && config.demoPass !== ""
+        ? { user: config.demoUser, password: config.demoPass }
+        : null,
+  }));
+
   // OAuth Protected Resource Metadata (RFC 9728, 공개) — 401 WWW-Authenticate가 참조.
   // - resource = MCP 서버 canonical URI(rsResourceUrl, 기본 ${공개 base}/mcp)
   //   — 클라이언트가 접속 URL과 일치 검증을 수행하므로 origin만 반환하면 거부될 수 있다.

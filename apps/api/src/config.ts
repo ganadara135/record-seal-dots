@@ -68,6 +68,13 @@ export interface AppConfig {
   smtpUser: string;
   /** SMTP 앱 비밀번호 — 비밀(로그 금지). */
   smtpPass: string;
+  /* ---------- RS-D6: Portal 공개 사용 가이드/데모 계정 ---------- */
+  /** 데모 계정 공개 게이트 — 기본 false. true일 때만 /api/demo-info가 자격증명 반환. */
+  demoEnabled: boolean;
+  /** 데모 사용자명(공개 — Portal 데모 카드 표시). */
+  demoUser: string;
+  /** 데모 비밀번호 — 비밀: VM .env 전용(저장소·로그·프롬프트 금지). 게이트 off 시 미사용. */
+  demoPass: string;
 }
 
 function parsePort(raw: string): number {
@@ -155,5 +162,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     smtpPort: parsePositiveInt(env.RS_SMTP_PORT, 587),
     smtpUser: optionalString(env.RS_SMTP_USER) ?? "",
     smtpPass: optionalString(env.RS_SMTP_PASS) ?? "",
+    // RS-D6: Portal 데모 계정 — 게이트(RS_DEMO_ENABLED)가 열려야 /api/demo-info가 반환.
+    demoEnabled: env.RS_DEMO_ENABLED === "true",
+    demoUser: optionalString(env.RS_DEMO_USER) ?? "",
+    demoPass: optionalString(env.RS_DEMO_PASSWORD) ?? "",
   };
 }

@@ -134,6 +134,10 @@ services:
       RS_REVIEW_WINDOW_SECONDS: ${RS_REVIEW_WINDOW_SECONDS:-60}
       RS_WORKER_INTERVAL_MS: ${RS_WORKER_INTERVAL_MS:-1000}
       RS_SENDING_GRACE_MS: ${RS_SENDING_GRACE_MS:-120000}
+      # RS-D6 — Portal 데모 계정 공개 게이트 + 자격증명(env 전용 — 저장소 미포함).
+      RS_DEMO_ENABLED: ${RS_DEMO_ENABLED:-false}
+      RS_DEMO_USER: ${RS_DEMO_USER:-}
+      RS_DEMO_PASSWORD: ${RS_DEMO_PASSWORD:-}
       # SMTP: D3은 TEST_DOUBLE 기본. GMAIL_SMTP 실발송은 D5(사용자 승인) —
       # RS_SMTP_ENABLED=false 기본이 오발송을 물리적으로 차단한다 (RS-T18).
       SMTP_TRANSPORT_MODE: ${SMTP_TRANSPORT_MODE:-TEST_DOUBLE}

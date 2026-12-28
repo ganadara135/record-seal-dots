@@ -110,6 +110,20 @@ async function main() {
   check("healthz status=ok", health.status === "ok", JSON.stringify(health));
   check("healthz에 내부정보 미노출", health.database === undefined && health.dsn === undefined);
 
+  // 1b. RS-D6 — demo-info 공개 엔드포인트 (게이트 off: demo null / on: {user,password})
+  const demoRes = await fetch(`${ORIGIN}/api/demo-info`);
+  check("GET /api/demo-info 200", demoRes.status === 200, `status=${demoRes.status}`);
+  if (demoRes.status === 200) {
+    const demoJson = await demoRes.json();
+    check(
+      "demo-info shape (null 또는 {user,password})",
+      demoJson.demo === null ||
+        (typeof demoJson.demo.user === "string" &&
+          typeof demoJson.demo.password === "string"),
+      demoJson.demo === null ? "demo=null" : "demo=present"
+    );
+  }
+
   // 2. OAuth Protected Resource Metadata (공개)
   const metaRes = await fetch(`${ORIGIN}/.well-known/oauth-protected-resource`);
   check("GET metadata 200", metaRes.status === 200, `status=${metaRes.status}`);
