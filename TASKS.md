@@ -43,7 +43,7 @@
 | RS-D4 | Owner/Agent Portal, MCP 도구 완성 | [완료] — 2026-12-27 판정 PASS (브라우저 E2E는 D5 T-C/T-D 흡수 보강 — TEST-REPORT-D4) |
 | RS-ORB | Oracle Cloud Free Tier 이전 (D5 착수 전) — ADR-004 + 실행 런북 | [대기] — ADR-004 승인(2026-12-26), ORB-2~4 사용자 실행 대기 |
 | RS-D5 | 실제 봉봉 연결, 승인된 SMTP 실발송·거부 시나리오 | [완료] — 2026-12-27/28 판정 PASS (T-A~E 실발송, 서버 증거 완비 — TEST-REPORT-D5). 잔여: 정리 절차(§10) + 메일함 시각 보강 |
-| RS-D6 | 오류·호환성 보완, 실증 영상, 보안 정리 | [대기] |
+| RS-D6 | 오류·호환성 보완, 실증 영상, 보안 정리 | [진행] | 2026-12-28 착수(사용자 "1번 진행") — docs/RS-D6-Detailed-Plan-v1.0.md: S1 오류·재시작·호환성(S1-1 VM reboot 시험 포함)·S2 실증 스크립트/영상·S3 보안 정리(데모 후, 승인 하)·S4 산출물 검증 |
 
 ### RS-D2 세부 작업 (세부 계획서 docs/RS-D2-Detailed-Plan-v1.0.md — 승인 대기)
 

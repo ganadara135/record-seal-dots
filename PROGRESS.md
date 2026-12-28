@@ -1407,3 +1407,18 @@ annotation(readOnlyHint 등), rs_ping, 생성→조회 왕복(record_id/label/cr
 - TEST-REPORT-D5 §10 보강 섹션 추가(PASS 판정). TASKS ORB-4 [완료].
 - 다음: RS-D6(오류·호환성 보완·실증 영상·보안 최종 정리) + 잔여 결정
   (P6 reserved IP, 브릿지 lifecycle 1/3 리마인더, Phase 8 SMTP 승인).
+
+### 2026-12-28 — RS-D6 착수: S1-1 재시작 내성 PASS (속기 48)
+
+- TASKS RS-D6 [진행], docs/RS-D6-Detailed-Plan-v1.0.md 작성(S1 오류·재시작·호환성 /
+  S2 실증 스크립트·영상 / S3 보안 정리(데모 후, 승인 하) / S4 산출물 검증).
+- **S1-1 PASS**: VM `sudo reboot` → SSH 복귀(~30s) → 컨테이너 5개 자동 회복
+  (restart: unless-stopped), probe_records 2건 보존, Caddy ACME cert 볼륨
+  보존(재발급 0), 공개 체인 복원(healthz/portal 200, issuer https).
+- **S1-2 인벤토리**(문서화 대상 관측 동작): ① 미인증 MCP probe 400 request_error
+  = OAuth 게이트 설계 동작 ② 내부 issuer http://…:8080 vs 공개 https — Caddy XFP로
+  공개 발급 정상 ③ 로컬 .env RS_SMTP_PASS 공백(Gmail 앱 pw) — bash source 불가,
+  compose 정상 ④ 멀티아키(브릿지 x86 ↔ A1 arm) 동일 compose·이미지 ⑤ EXPIRED
+  artifact = 시험 잔여물(운영 결함 아님, D6-S3 정리 후보).
+- 결정 대기: ① S2 스크립트 우선+영상 선택 ② Phase 8 SMTP 재실증 vs 스킵
+  ③ S3 실행 시점(데모 후).
